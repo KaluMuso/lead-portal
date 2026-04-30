@@ -14,7 +14,14 @@ import { staggerContainer } from "@/lib/motion";
 import { useMounted } from "@/lib/use-mounted";
 import type { Lead } from "@/lib/supabase";
 
-export function LeadView({ lead }: { lead: Lead }) {
+export function LeadView({
+  lead,
+  websiteAbsoluteUrl,
+}: {
+  lead: Lead;
+  /** Server-resolved https URL so anchors are never treated as relative to /lead/[token]. */
+  websiteAbsoluteUrl: string | null;
+}) {
   // Drive the page-level entrance animation off a mount flag rather than
   // `whileInView`. With `whileInView` + `viewport.once`, framer-motion runs an
   // intersection check the moment the element mounts; for a card that is
@@ -39,8 +46,13 @@ export function LeadView({ lead }: { lead: Lead }) {
         >
           <SummaryCard lead={lead} />
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <ContactCard lead={lead} />
+          {/*
+            max-w-3xl (~768px) + md:2-col squeezed each card to ~350px while `sm:` layout
+            still followed the viewport — crushing the readiness breakdown. Full-width stack
+            gives the score grid room to breathe.
+          */}
+          <div className="grid grid-cols-1 gap-5">
+            <ContactCard lead={lead} websiteAbsoluteUrl={websiteAbsoluteUrl} />
             <DigitalReadinessCard lead={lead} />
           </div>
 

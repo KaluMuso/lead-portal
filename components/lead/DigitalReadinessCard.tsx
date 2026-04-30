@@ -55,7 +55,7 @@ export function DigitalReadinessCard({ lead }: { lead: Lead }) {
       <Card padding="lg">
         <CardEyebrow>Digital readiness</CardEyebrow>
 
-        <div className="mt-4 grid sm:grid-cols-[auto_1fr] gap-6 sm:gap-8 items-start sm:items-center">
+        <div className="mt-4 grid grid-cols-1 sm:grid-cols-[auto_1fr] gap-8 sm:gap-10 items-start sm:items-center">
           <div className="flex items-center justify-center sm:justify-start shrink-0">
             <RadialChart
               value={score}
@@ -69,16 +69,18 @@ export function DigitalReadinessCard({ lead }: { lead: Lead }) {
             />
           </div>
 
-          <div ref={barsRef} className="min-w-0 w-full">
+          <div ref={barsRef} className="min-w-0 w-full flex flex-col gap-4 sm:gap-5">
             {rows.map((row, i) => {
               const widthTarget = animateBars ? `${row.pct}%` : "0%";
               const fillClass = scoreFillClass(row.pct);
               return (
                 <div
                   key={row.key}
-                  className="grid grid-cols-1 sm:grid-cols-[minmax(0,140px)_1fr_auto] sm:items-center gap-x-4 gap-y-1.5 py-2.5 sm:py-2 text-sm"
+                  className="grid grid-cols-1 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] sm:items-center gap-x-6 gap-y-2.5 sm:gap-y-0 text-sm min-w-0"
                 >
-                  <div className="text-muted truncate font-medium">{row.label}</div>
+                  <div className="text-muted font-medium min-w-0 leading-snug sm:py-0.5">
+                    {row.label}
+                  </div>
                   <div className="h-2 bg-line rounded-full overflow-hidden min-w-0">
                     <m.div
                       initial={{ width: "0%" }}
@@ -91,7 +93,7 @@ export function DigitalReadinessCard({ lead }: { lead: Lead }) {
                       className={`h-full rounded-full ${fillClass}`}
                     />
                   </div>
-                  <div className="font-mono tabular-nums text-ink whitespace-nowrap text-left sm:text-right">
+                  <div className="font-mono tabular-nums text-ink shrink-0 whitespace-nowrap text-left sm:text-right sm:pl-1">
                     <span className="font-semibold">{row.value}</span>
                     <span className="text-subtle font-sans"> / {row.max}</span>
                     <span className="text-subtle font-sans"> · {Math.round(row.pct)}%</span>

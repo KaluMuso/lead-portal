@@ -76,7 +76,14 @@ function Field({ row }: { row: Row }) {
   );
 }
 
-export function ContactCard({ lead }: { lead: Lead }) {
+export function ContactCard({
+  lead,
+  websiteAbsoluteUrl,
+}: {
+  lead: Lead;
+  websiteAbsoluteUrl?: string | null;
+}) {
+  const websiteHref = websiteAbsoluteUrl ?? normalizeExternalUrl(lead.website);
   const rows: Row[] = [
     {
       label: "Email",
@@ -102,7 +109,7 @@ export function ContactCard({ lead }: { lead: Lead }) {
       label: "Website",
       value: lead.website ? displayUrl(lead.website) : null,
       icon: <Globe className="h-4 w-4" />,
-      href: normalizeExternalUrl(lead.website),
+      href: websiteHref,
       external: true,
     },
     {
