@@ -2,14 +2,129 @@
 @tailwind components;
 @tailwind utilities;
 
+/* -------------------------------------------------------------------------- */
+/*  Theme tokens                                                              */
+/*  All colors are stored as raw RGB triples so Tailwind's `<alpha-value>`    */
+/*  utilities (e.g. bg-canvas/80) work transparently across light & dark.    */
+/* -------------------------------------------------------------------------- */
+
 :root {
   color-scheme: light;
+
+  --bg-canvas: 247 247 246;        /* convergeo stone */
+  --bg-surface: 255 255 255;       /* card */
+  --bg-elevated: 252 251 250;      /* slightly raised */
+  --fg-primary: 26 26 26;          /* ink */
+  --fg-muted: 120 113 108;         /* convergeo muted */
+  --fg-subtle: 168 162 158;
+  --border-subtle: 231 229 228;    /* convergeo line */
+  --border-strong: 214 211 209;
+
+  --chart-grid: 231 229 228;
+  --chart-axis: 120 113 108;
+  --chart-tooltip-bg: 255 255 255;
+  --chart-tooltip-border: 214 211 209;
 }
 
-html, body { height: 100%; }
+.dark {
+  color-scheme: dark;
+
+  --bg-canvas: 13 13 13;
+  --bg-surface: 23 23 23;
+  --bg-elevated: 30 30 30;
+  --fg-primary: 244 244 243;
+  --fg-muted: 161 161 158;
+  --fg-subtle: 113 113 110;
+  --border-subtle: 41 41 41;
+  --border-strong: 60 60 60;
+
+  --chart-grid: 41 41 41;
+  --chart-axis: 161 161 158;
+  --chart-tooltip-bg: 23 23 23;
+  --chart-tooltip-border: 60 60 60;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
 
 body {
-  background: #f7f7f6;
-  color: #1a1a1a;
+  @apply bg-canvas text-ink;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, system-ui, sans-serif;
+  transition: background-color 300ms ease, color 300ms ease;
+}
+
+/* Subtle text-selection branding */
+::selection {
+  background-color: rgba(205, 92, 52, 0.22);
+  color: rgb(var(--fg-primary));
+}
+
+/* Shimmer-loading utility (Skeleton) */
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgb(var(--border-subtle)) 0%,
+    rgb(var(--bg-elevated)) 50%,
+    rgb(var(--border-subtle)) 100%
+  );
+  background-size: 800px 100%;
+  animation: shimmer 1.5s linear infinite;
+}
+
+/* Focus ring (a11y) */
+:where(button, a, [role="button"], input, select, textarea):focus-visible {
+  outline: 2px solid rgb(205 92 52 / 0.7);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+/* Scrollbars (light/dark) */
+* {
+  scrollbar-color: rgb(var(--border-strong)) transparent;
+  scrollbar-width: thin;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgb(var(--border-strong));
+  border-radius: 8px;
+  border: 2px solid rgb(var(--bg-canvas));
+}
+
+/* Recharts: theme its default text */
+.recharts-text {
+  fill: rgb(var(--chart-axis));
+}
+.recharts-cartesian-grid-horizontal line,
+.recharts-cartesian-grid-vertical line {
+  stroke: rgb(var(--chart-grid));
+}
+.recharts-tooltip-cursor {
+  fill: rgba(205, 92, 52, 0.06);
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
