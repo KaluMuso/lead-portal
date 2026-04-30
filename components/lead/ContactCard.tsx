@@ -1,7 +1,13 @@
 "use client";
 
 import { m } from "framer-motion";
-import { Mail, Phone, MessageCircle, Globe, MapPin } from "lucide-react";
+import { Mail, Phone, MessageCircle, Globe, MapPin, ExternalLink } from "lucide-react";
+import { Card, CardEyebrow } from "@/components/ui/Card";
+import { IconBox } from "@/components/ui/IconBox";
+import { staggerItem } from "@/lib/motion";
+import { normalizeExternalUrl, displayUrl } from "@/lib/url";
+import { compactUrl, cn } from "@/lib/utils";
+import type { Lead } from "@/lib/supabase";
 
 function FacebookIcon({ className }: { className?: string }) {
   return (
@@ -15,21 +21,18 @@ function FacebookIcon({ className }: { className?: string }) {
     </svg>
   );
 }
-import { Card, CardEyebrow } from "@/components/ui/Card";
-import { IconBox } from "@/components/ui/IconBox";
-import { staggerItem } from "@/lib/motion";
-import { compactUrl, cn } from "@/lib/utils";
-import type { Lead } from "@/lib/supabase";
 
 interface Row {
   label: string;
   value: string | null;
   icon: React.ReactNode;
   href?: string | null;
+  /** Native web URL: https href, orange link + external icon */
+  external?: boolean;
 }
 
 function Field({ row }: { row: Row }) {
-  const empty = !row.value;
+  const empty = !row.value || (row.external ? !row.href : false);
   return (
     <div className="flex items-start gap-3 py-2.5">
       <IconBox tone={empty ? "muted" : "accent"}>{row.icon}</IconBox>
@@ -46,11 +49,21 @@ function Field({ row }: { row: Row }) {
           >
             Not on file
           </div>
+        ) : row.external && row.href ? (
+          <a
+            href={row.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-0.5 inline-flex items-center gap-1.5 text-sm text-convergeo-orange hover:text-convergeo-600 transition-colors break-all"
+          >
+            {row.value}
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-70" aria-hidden />
+          </a>
         ) : row.href ? (
           <a
             href={row.href}
             target={row.href.startsWith("http") ? "_blank" : undefined}
-            rel={row.href.startsWith("http") ? "noreferrer" : undefined}
+            rel={row.href.startsWith("http") ? "noopener noreferrer" : undefined}
             className="mt-0.5 text-sm text-ink hover:text-convergeo-orange transition-colors break-all"
           >
             {row.value}
@@ -87,9 +100,10 @@ export function ContactCard({ lead }: { lead: Lead }) {
     },
     {
       label: "Website",
-      value: lead.website ? compactUrl(lead.website) : null,
+      value: lead.website ? displayUrl(lead.website) : null,
       icon: <Globe className="h-4 w-4" />,
-      href: lead.website || null,
+      href: normalizeExternalUrl(lead.website),
+      external: true,
     },
     {
       label: "Facebook",

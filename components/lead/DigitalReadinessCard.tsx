@@ -9,45 +9,19 @@ import { humanize } from "@/lib/utils";
 import { useMounted } from "@/lib/use-mounted";
 import type { Lead } from "@/lib/supabase";
 
-interface ScoreBarProps {
-  label: string;
-  value: number;
-  max: number;
-  delay?: number;
+function scoreFillClass(pct: number): string {
+  if (pct < 30) return "bg-red-500";
+  if (pct < 60) return "bg-amber-500";
+  return "bg-emerald-500";
 }
 
-function ScoreBar({ label, value, max, delay = 0 }: ScoreBarProps) {
-  const ref = useRef<HTMLDivElement | null>(null);
-  const inView = useInView(ref, { once: true, margin: "0px 0px -10% 0px" });
-  const reduce = useReducedMotion();
-  const mounted = useMounted();
-  const pct = Math.max(0, Math.min(100, (value / max) * 100));
-
-  // Initial state must be identical on the server and on the first client
-  // paint. We only let `inView` / `reduce` influence the animation once the
-  // component has mounted on the client — this avoids React error #418.
-  const target = mounted && (inView || reduce) ? `${pct}%` : 0;
-
-  return (
-    <div ref={ref} className="text-sm">
-      <div className="flex items-baseline justify-between mb-1.5">
-        <span className="text-muted">{label}</span>
-        <span className="tabular-nums text-ink font-medium">
-          {value}
-          <span className="text-muted"> / {max}</span>
-        </span>
-      </div>
-      <div className="h-1.5 rounded-full bg-line overflow-hidden">
-        <m.div
-          initial={{ width: 0 }}
-          animate={{ width: target }}
-          transition={{ duration: 0.8, delay, ease: [0.22, 1, 0.36, 1] }}
-          className="h-full rounded-full bg-gradient-to-r from-convergeo-orange to-convergeo-400"
-        />
-      </div>
-    </div>
-  );
-}
+const SCORE_ROWS = [
+  { key: "website", label: "Website", max: 30 },
+  { key: "social", label: "Social", max: 20 },
+  { key: "lead_capture", label: "Lead capture", max: 20 },
+  { key: "payments", label: "Payments", max: 20 },
+  { key: "local_signal", label: "Local signal", max: 10 },
+] as const;
 
 export function DigitalReadinessCard({ lead }: { lead: Lead }) {
   let breakdown: Record<string, number> = {};
@@ -64,13 +38,25 @@ export function DigitalReadinessCard({ lead }: { lead: Lead }) {
   const score = typeof lead.digital_score === "number" ? lead.digital_score : 0;
   const maturity = humanize(lead.digital_maturity || "");
 
+  const barsRef = useRef<HTMLDivElement | null>(null);
+  const inView = useInView(barsRef, { once: true, margin: "0px 0px -10% 0px" });
+  const reduce = useReducedMotion();
+  const mounted = useMounted();
+  const animateBars = mounted && (inView || reduce);
+
+  const rows = SCORE_ROWS.map((row) => {
+    const value = Number(breakdown[row.key] || 0);
+    const pct = row.max ? Math.max(0, Math.min(100, (value / row.max) * 100)) : 0;
+    return { ...row, value, pct };
+  });
+
   return (
     <m.section variants={staggerItem}>
       <Card padding="lg">
         <CardEyebrow>Digital readiness</CardEyebrow>
 
-        <div className="mt-4 grid sm:grid-cols-[auto_1fr] gap-6 items-center">
-          <div className="flex items-center justify-center sm:justify-start">
+        <div className="mt-4 grid sm:grid-cols-[auto_1fr] gap-6 sm:gap-8 items-start sm:items-center">
+          <div className="flex items-center justify-center sm:justify-start shrink-0">
             <RadialChart
               value={score}
               max={100}
@@ -83,22 +69,36 @@ export function DigitalReadinessCard({ lead }: { lead: Lead }) {
             />
           </div>
 
-          <div className="space-y-3">
-            <ScoreBar label="Website" value={Number(breakdown.website || 0)} max={30} delay={0.1} />
-            <ScoreBar label="Social" value={Number(breakdown.social || 0)} max={20} delay={0.2} />
-            <ScoreBar
-              label="Lead capture"
-              value={Number(breakdown.lead_capture || 0)}
-              max={20}
-              delay={0.3}
-            />
-            <ScoreBar label="Payments" value={Number(breakdown.payments || 0)} max={20} delay={0.4} />
-            <ScoreBar
-              label="Local signal"
-              value={Number(breakdown.local_signal || 0)}
-              max={10}
-              delay={0.5}
-            />
+          <div ref={barsRef} className="min-w-0 w-full">
+            {rows.map((row, i) => {
+              const widthTarget = animateBars ? `${row.pct}%` : "0%";
+              const fillClass = scoreFillClass(row.pct);
+              return (
+                <div
+                  key={row.key}
+                  className="grid grid-cols-1 sm:grid-cols-[minmax(0,140px)_1fr_auto] sm:items-center gap-x-4 gap-y-1.5 py-2.5 sm:py-2 text-sm"
+                >
+                  <div className="text-muted truncate font-medium">{row.label}</div>
+                  <div className="h-2 bg-line rounded-full overflow-hidden min-w-0">
+                    <m.div
+                      initial={{ width: "0%" }}
+                      animate={{ width: widthTarget }}
+                      transition={{
+                        duration: 0.9,
+                        delay: i * 0.08,
+                        ease: "easeOut",
+                      }}
+                      className={`h-full rounded-full ${fillClass}`}
+                    />
+                  </div>
+                  <div className="font-mono tabular-nums text-ink whitespace-nowrap text-left sm:text-right">
+                    <span className="font-semibold">{row.value}</span>
+                    <span className="text-subtle font-sans"> / {row.max}</span>
+                    <span className="text-subtle font-sans"> · {Math.round(row.pct)}%</span>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </Card>
