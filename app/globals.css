@@ -117,6 +117,15 @@ body {
   fill: rgba(205, 92, 52, 0.06);
 }
 
+/* Hide scrollbars (horizontal trust strip) */
+.scrollbar-none {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
   *,

@@ -8,7 +8,7 @@ import type { Lead } from "@/lib/supabase";
 interface DownloadPdfButtonProps {
   lead: Lead;
   className?: string;
-  variant?: "primary" | "secondary";
+  variant?: "primary" | "secondary" | "ghost";
   label?: string;
 }
 

@@ -3,6 +3,7 @@
 import { m } from "framer-motion";
 import { Mail, Phone, MessageCircle, Globe, MapPin } from "lucide-react";
 import { WebsiteLink } from "@/components/shared/WebsiteLink";
+import { WhatsAppQR } from "./WhatsAppQR";
 import { Card, CardEyebrow } from "@/components/ui/Card";
 import { IconBox } from "@/components/ui/IconBox";
 import { staggerItem } from "@/lib/motion";
@@ -130,6 +131,9 @@ export function ContactCard({ lead }: { lead: Lead }) {
             <Field key={r.label} row={r} />
           ))}
         </div>
+        <WhatsAppQR
+          companyName={lead.trading_name || lead.company_name || "your business"}
+        />
       </Card>
     </m.section>
   );

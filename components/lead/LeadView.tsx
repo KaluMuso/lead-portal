@@ -3,36 +3,41 @@
 import { m } from "framer-motion";
 import { Nav } from "@/components/ui/Nav";
 import { LeadHero } from "./LeadHero";
+import { TrustStrip } from "./TrustStrip";
 import { SummaryCard } from "./SummaryCard";
+import { QuickWins } from "./QuickWins";
 import { ContactCard } from "./ContactCard";
 import { DigitalReadinessCard } from "./DigitalReadinessCard";
 import { GapCard } from "./GapCard";
+import { CaseStudyCard } from "./CaseStudyCard";
 import { OfferCard } from "./OfferCard";
 import { LeadFooter } from "./LeadFooter";
-import { StickyMobileBar } from "./StickyMobileBar";
+import { StickyCTABar } from "./StickyCTABar";
 import { staggerContainer } from "@/lib/motion";
 import { useMounted } from "@/lib/use-mounted";
+import type { ResolvedCaseStudy } from "@/lib/case-studies";
+import type { SectorBenchmarkPresentation } from "@/lib/sector-benchmark";
 import type { Lead } from "@/lib/supabase";
 
 export function LeadView({
   lead,
+  sectorBenchmark,
+  replyMailHref,
+  caseStudy,
 }: {
   lead: Lead;
+  sectorBenchmark: SectorBenchmarkPresentation | null;
+  replyMailHref: string | null;
+  caseStudy: ResolvedCaseStudy;
 }) {
-  // Drive the page-level entrance animation off a mount flag rather than
-  // `whileInView`. With `whileInView` + `viewport.once`, framer-motion runs an
-  // intersection check the moment the element mounts; for a card that is
-  // already in the viewport on first paint, that can flip the visible state in
-  // the same tick as hydration and produce subtle SSR/CSR DOM divergence
-  // (React error #418 in production). A mount gate guarantees server HTML and
-  // first client paint are byte-identical, then animates after hydration.
   const mounted = useMounted();
 
   return (
-    <div className="min-h-screen flex flex-col pb-24 md:pb-0">
+    <div className="min-h-screen flex flex-col pb-[calc(9rem+env(safe-area-inset-bottom))] sm:pb-[calc(10.5rem+env(safe-area-inset-bottom))]">
       <Nav />
 
       <LeadHero lead={lead} />
+      <TrustStrip />
 
       <main className="flex-1">
         <m.div
@@ -43,24 +48,23 @@ export function LeadView({
         >
           <SummaryCard lead={lead} />
 
-          {/*
-            max-w-3xl (~768px) + md:2-col squeezed each card to ~350px while `sm:` layout
-            still followed the viewport — crushing the readiness breakdown. Full-width stack
-            gives the score grid room to breathe.
-          */}
           <div className="grid grid-cols-1 gap-5">
+            <DigitalReadinessCard lead={lead} sectorBenchmark={sectorBenchmark} />
+            <QuickWins scoringBreakdown={lead.scoring_breakdown} />
             <ContactCard lead={lead} />
-            <DigitalReadinessCard lead={lead} />
           </div>
 
           <GapCard lead={lead} />
+
+          <CaseStudyCard study={caseStudy} />
+
           <OfferCard />
 
           <LeadFooter lastEnrichedAt={lead.last_enriched_at} />
         </m.div>
       </main>
 
-      <StickyMobileBar lead={lead} />
+      <StickyCTABar lead={lead} replyMailHref={replyMailHref} />
     </div>
   );
 }
