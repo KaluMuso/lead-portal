@@ -1,7 +1,6 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getServiceClient, type Lead } from "@/lib/supabase";
-import { normalizeExternalUrl } from "@/lib/url";
 import { LeadView } from "@/components/lead/LeadView";
 
 export const revalidate = 60;
@@ -44,6 +43,5 @@ export default async function LeadPage({
   const { token } = await params;
   const lead = await fetchLead(token);
   if (!lead) notFound();
-  const websiteAbsoluteUrl = normalizeExternalUrl(lead.website);
-  return <LeadView lead={lead} websiteAbsoluteUrl={websiteAbsoluteUrl} />;
+  return <LeadView lead={lead} />;
 }

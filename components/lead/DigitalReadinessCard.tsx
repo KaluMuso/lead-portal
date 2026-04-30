@@ -1,27 +1,11 @@
 "use client";
 
-import { m, useInView, useReducedMotion } from "framer-motion";
-import { useRef } from "react";
+import { m } from "framer-motion";
 import { Card, CardEyebrow } from "@/components/ui/Card";
 import { RadialChart } from "@/components/charts/RadialChart";
 import { staggerItem } from "@/lib/motion";
 import { humanize } from "@/lib/utils";
-import { useMounted } from "@/lib/use-mounted";
 import type { Lead } from "@/lib/supabase";
-
-function scoreFillClass(pct: number): string {
-  if (pct < 30) return "bg-red-500";
-  if (pct < 60) return "bg-amber-500";
-  return "bg-emerald-500";
-}
-
-const SCORE_ROWS = [
-  { key: "website", label: "Website", max: 30 },
-  { key: "social", label: "Social", max: 20 },
-  { key: "lead_capture", label: "Lead capture", max: 20 },
-  { key: "payments", label: "Payments", max: 20 },
-  { key: "local_signal", label: "Local signal", max: 10 },
-] as const;
 
 export function DigitalReadinessCard({ lead }: { lead: Lead }) {
   let breakdown: Record<string, number> = {};
@@ -37,18 +21,6 @@ export function DigitalReadinessCard({ lead }: { lead: Lead }) {
 
   const score = typeof lead.digital_score === "number" ? lead.digital_score : 0;
   const maturity = humanize(lead.digital_maturity || "");
-
-  const barsRef = useRef<HTMLDivElement | null>(null);
-  const inView = useInView(barsRef, { once: true, margin: "0px 0px -10% 0px" });
-  const reduce = useReducedMotion();
-  const mounted = useMounted();
-  const animateBars = mounted && (inView || reduce);
-
-  const rows = SCORE_ROWS.map((row) => {
-    const value = Number(breakdown[row.key] || 0);
-    const pct = row.max ? Math.max(0, Math.min(100, (value / row.max) * 100)) : 0;
-    return { ...row, value, pct };
-  });
 
   return (
     <m.section variants={staggerItem}>
@@ -69,34 +41,40 @@ export function DigitalReadinessCard({ lead }: { lead: Lead }) {
             />
           </div>
 
-          <div ref={barsRef} className="min-w-0 w-full flex flex-col gap-4 sm:gap-5">
-            {rows.map((row, i) => {
-              const widthTarget = animateBars ? `${row.pct}%` : "0%";
-              const fillClass = scoreFillClass(row.pct);
+          <div className="min-w-0 w-full flex flex-col">
+            {[
+              { key: "website", label: "Website", value: Number(breakdown?.website || 0), max: 30 },
+              { key: "social", label: "Social", value: Number(breakdown?.social || 0), max: 20 },
+              {
+                key: "lead_capture",
+                label: "Lead capture",
+                value: Number(breakdown?.lead_capture || 0),
+                max: 20,
+              },
+              { key: "payments", label: "Payments", value: Number(breakdown?.payments || 0), max: 20 },
+              {
+                key: "local_signal",
+                label: "Local signal",
+                value: Number(breakdown?.local_signal || 0),
+                max: 10,
+              },
+            ].map((row) => {
+              const pct = row.max ? Math.max(0, Math.min(100, (row.value / row.max) * 100)) : 0;
               return (
                 <div
                   key={row.key}
-                  className="grid grid-cols-1 sm:grid-cols-[9.5rem_minmax(0,1fr)_auto] sm:items-center gap-x-6 gap-y-2.5 sm:gap-y-0 text-sm min-w-0"
+                  className="grid grid-cols-[140px_1fr_auto] items-center gap-x-4 py-2 text-sm"
                 >
-                  <div className="text-muted font-medium min-w-0 leading-snug sm:py-0.5">
-                    {row.label}
-                  </div>
+                  <div className="text-muted truncate">{row.label}</div>
                   <div className="h-2 bg-line rounded-full overflow-hidden min-w-0">
-                    <m.div
-                      initial={{ width: "0%" }}
-                      animate={{ width: widthTarget }}
-                      transition={{
-                        duration: 0.9,
-                        delay: i * 0.08,
-                        ease: "easeOut",
-                      }}
-                      className={`h-full rounded-full ${fillClass}`}
+                    <div
+                      className="h-full rounded-full bg-convergeo-orange transition-all duration-700"
+                      style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <div className="font-mono tabular-nums text-ink shrink-0 whitespace-nowrap text-left sm:text-right sm:pl-1">
+                  <div className="font-mono tabular-nums text-ink whitespace-nowrap">
                     <span className="font-semibold">{row.value}</span>
-                    <span className="text-subtle font-sans"> / {row.max}</span>
-                    <span className="text-subtle font-sans"> · {Math.round(row.pct)}%</span>
+                    <span className="text-subtle"> / {row.max}</span>
                   </div>
                 </div>
               );

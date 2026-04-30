@@ -16,11 +16,8 @@ import type { Lead } from "@/lib/supabase";
 
 export function LeadView({
   lead,
-  websiteAbsoluteUrl,
 }: {
   lead: Lead;
-  /** Server-resolved https URL so anchors are never treated as relative to /lead/[token]. */
-  websiteAbsoluteUrl: string | null;
 }) {
   // Drive the page-level entrance animation off a mount flag rather than
   // `whileInView`. With `whileInView` + `viewport.once`, framer-motion runs an
@@ -52,7 +49,7 @@ export function LeadView({
             gives the score grid room to breathe.
           */}
           <div className="grid grid-cols-1 gap-5">
-            <ContactCard lead={lead} websiteAbsoluteUrl={websiteAbsoluteUrl} />
+            <ContactCard lead={lead} />
             <DigitalReadinessCard lead={lead} />
           </div>
 

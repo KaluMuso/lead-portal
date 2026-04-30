@@ -1,13 +1,18 @@
-/** Full https URL suitable for linking; null if unusable after normalization. */
+/** Full absolute URL suitable for linking; preserves existing schemes (http, https, ftp, …). */
 export function normalizeExternalUrl(raw: string | null | undefined): string | null {
   if (!raw) return null;
-  const trimmed = raw.trim().replace(/^https?:\/\//i, "").replace(/\/$/, "");
+  const trimmed = raw.trim();
   if (!trimmed) return null;
-  return `https://${trimmed}`;
+  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(trimmed)) return trimmed;
+  return "https://" + trimmed.replace(/^\/+/, "");
 }
 
-/** Host/path for display: no protocol; leading www. trimmed. */
+/** Friendly display: no protocol, no leading www., no trailing slash. */
 export function displayUrl(raw: string | null | undefined): string {
   if (!raw) return "";
-  return raw.trim().replace(/^https?:\/\//i, "").replace(/^www\./i, "").replace(/\/$/, "");
+  return raw
+    .trim()
+    .replace(/^https?:\/\//i, "")
+    .replace(/^www\./i, "")
+    .replace(/\/$/, "");
 }

@@ -1,7 +1,8 @@
 "use client";
 
-import { Document, Page, Text, View, StyleSheet, Svg, Rect, Circle, Path, G } from "@react-pdf/renderer";
+import { Document, Page, Text, View, StyleSheet, Svg, Circle, G, Link } from "@react-pdf/renderer";
 import { formatLongDate } from "@/lib/format";
+import { displayUrl, normalizeExternalUrl } from "@/lib/url";
 import type { Lead } from "@/lib/supabase";
 
 const ORANGE = "#cd5c34";
@@ -61,14 +62,21 @@ const styles = StyleSheet.create({
   contactCell: { width: "50%", marginBottom: 8, paddingRight: 6 },
   contactLabel: { fontSize: 8.5, color: MUTED, textTransform: "uppercase", letterSpacing: 1 },
   contactValue: { fontSize: 10.5, color: INK, marginTop: 2 },
+  contactMissing: { fontSize: 10.5, color: MUTED, marginTop: 2, fontStyle: "italic" },
+  scoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 4,
+    marginBottom: 0,
+    minHeight: 20,
+  },
+  scoreLabel: { width: 140, fontSize: 10, color: MUTED },
+  scoreTrack: { flex: 1, height: 8, backgroundColor: LINE, borderRadius: 4, marginHorizontal: 10 },
+  scoreFill: { height: 8, backgroundColor: ORANGE, borderRadius: 4 },
+  scoreValue: { width: 56, textAlign: "right", fontSize: 10, color: INK },
   bulletRow: { flexDirection: "row", marginBottom: 6 },
   bulletDot: { width: 12, color: ORANGE, fontFamily: "Helvetica-Bold" },
   bulletText: { flex: 1, fontSize: 11, lineHeight: 1.5, color: INK },
-  scoreRow: { flexDirection: "row", alignItems: "center", marginBottom: 4 },
-  scoreLabel: { width: 110, fontSize: 10, color: MUTED },
-  scoreTrack: { flex: 1, height: 6, backgroundColor: LINE, borderRadius: 3, marginRight: 8 },
-  scoreFill: { height: 6, backgroundColor: ORANGE, borderRadius: 3 },
-  scoreValue: { width: 50, textAlign: "right", fontSize: 10, color: INK },
   footer: {
     paddingHorizontal: 36,
     paddingTop: 14,
@@ -228,7 +236,26 @@ export function LeadProfilePdf({ lead }: LeadProfilePdfProps) {
                 { label: "Email", value: lead.contact_email },
                 { label: "Phone", value: lead.phone },
                 { label: "WhatsApp", value: lead.whatsapp },
-                { label: "Website", value: lead.website },
+              ].map((row) => (
+                <View key={row.label} style={styles.contactCell}>
+                  <Text style={styles.contactLabel}>{row.label}</Text>
+                  <Text style={styles.contactValue}>{row.value || "Not on file"}</Text>
+                </View>
+              ))}
+              <View style={styles.contactCell}>
+                <Text style={styles.contactLabel}>Website</Text>
+                {normalizeExternalUrl(lead.website) ? (
+                  <Link
+                    src={normalizeExternalUrl(lead.website)!}
+                    style={{ marginTop: 2, fontSize: 10.5, color: ORANGE }}
+                  >
+                    <Text>{displayUrl(lead.website)}</Text>
+                  </Link>
+                ) : (
+                  <Text style={styles.contactMissing}>Not on file</Text>
+                )}
+              </View>
+              {[
                 { label: "Facebook", value: lead.facebook },
                 { label: "Province", value: lead.primary_province },
               ].map((row) => (

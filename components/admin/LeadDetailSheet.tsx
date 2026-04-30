@@ -15,6 +15,7 @@ import { Card, CardEyebrow } from "@/components/ui/Card";
 import { Badge, pipelineVariant, verificationVariant } from "@/components/ui/Badge";
 import { Skeleton, SkeletonStack } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
+import { WebsiteLink } from "@/components/shared/WebsiteLink";
 import { humanize, timeAgo } from "@/lib/utils";
 import type { Lead } from "@/lib/supabase";
 
@@ -209,7 +210,7 @@ function PublicLinkBlock({
 }
 
 function DetailGrid({ lead }: { lead: FullLead }) {
-  const fields: Array<{ label: string; value: string | null; href?: string }> = [
+  const detailFields: Array<{ label: string; value: string | null; href?: string }> = [
     { label: "Company name", value: lead.company_name },
     { label: "Trading name", value: lead.trading_name },
     {
@@ -229,7 +230,6 @@ function DetailGrid({ lead }: { lead: FullLead }) {
         ? `https://wa.me/${lead.whatsapp.replace(/[^0-9]/g, "")}`
         : undefined,
     },
-    { label: "Website", value: lead.website, href: lead.website ?? undefined },
     { label: "Facebook", value: lead.facebook, href: lead.facebook ?? undefined },
     {
       label: "Score",
@@ -243,28 +243,46 @@ function DetailGrid({ lead }: { lead: FullLead }) {
     <Card padding="md">
       <CardEyebrow>Details</CardEyebrow>
       <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
-        {fields.map((f) => (
-          <div key={f.label} className="min-w-0">
-            <dt className="text-[10px] uppercase tracking-[0.16em] text-muted font-medium">
-              {f.label}
-            </dt>
-            <dd className="mt-0.5 break-all text-ink">
-              {f.value ? (
-                f.href ? (
-                  <a href={f.href} target="_blank" rel="noreferrer" className="hover:text-convergeo-orange transition-colors">
-                    {f.value}
-                  </a>
-                ) : (
-                  f.value
-                )
-              ) : (
-                <span className="text-subtle italic">—</span>
-              )}
-            </dd>
-          </div>
+        {detailFields.slice(0, 5).map((f) => (
+          <DetailField key={f.label} field={f} />
+        ))}
+        <div key="website" className="min-w-0">
+          <dt className="text-[10px] uppercase tracking-[0.16em] text-muted font-medium">Website</dt>
+          <dd className="mt-0.5 break-all text-ink">
+            <WebsiteLink website={lead.website} className="break-all" />
+          </dd>
+        </div>
+        {detailFields.slice(5).map((f) => (
+          <DetailField key={f.label} field={f} />
         ))}
       </dl>
     </Card>
+  );
+}
+
+function DetailField({ field: f }: { field: { label: string; value: string | null; href?: string } }) {
+  return (
+    <div className="min-w-0">
+      <dt className="text-[10px] uppercase tracking-[0.16em] text-muted font-medium">{f.label}</dt>
+      <dd className="mt-0.5 break-all text-ink">
+        {f.value ? (
+          f.href ? (
+            <a
+              href={f.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hover:text-convergeo-orange transition-colors"
+            >
+              {f.value}
+            </a>
+          ) : (
+            f.value
+          )
+        ) : (
+          <span className="text-subtle italic">—</span>
+        )}
+      </dd>
+    </div>
   );
 }
 
