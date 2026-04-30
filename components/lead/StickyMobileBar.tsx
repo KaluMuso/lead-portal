@@ -1,18 +1,9 @@
 "use client";
 
-import { Calendar, Download } from "lucide-react";
-import dynamic from "next/dynamic";
+import { Calendar } from "lucide-react";
 import { ButtonLink } from "@/components/ui/Button";
+import { DownloadPdfButton } from "./DownloadPdfButton";
 import type { Lead } from "@/lib/supabase";
-
-const PDFDownloadLink = dynamic(
-  () => import("@react-pdf/renderer").then((m) => m.PDFDownloadLink),
-  { ssr: false, loading: () => null }
-);
-const LeadProfilePdf = dynamic(
-  () => import("@/components/pdf/LeadProfilePdf").then((m) => m.LeadProfilePdf),
-  { ssr: false }
-);
 
 export function StickyMobileBar({ lead }: { lead: Lead }) {
   const calendlyHref =
@@ -20,12 +11,6 @@ export function StickyMobileBar({ lead }: { lead: Lead }) {
     `mailto:convergeozambia@gmail.com?subject=${encodeURIComponent(
       `Schedule a call · ${lead.trading_name || lead.company_name || ""}`
     )}`;
-
-  const filename = `convergeo-${(lead.trading_name || lead.company_name || "profile")
-    .toString()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")}.pdf`;
 
   return (
     <div
@@ -37,19 +22,7 @@ export function StickyMobileBar({ lead }: { lead: Lead }) {
           <Calendar className="h-4 w-4" />
           Schedule call
         </ButtonLink>
-        <PDFDownloadLink
-          document={<LeadProfilePdf lead={lead} />}
-          fileName={filename}
-          className="flex-1 inline-flex items-center justify-center gap-2 h-10 px-4 text-sm font-medium rounded-lg bg-surface text-ink border border-strong hover:bg-elevated transition-colors"
-          style={{ textDecoration: "none" }}
-        >
-          {({ loading }) => (
-            <>
-              <Download className="h-4 w-4" />
-              {loading ? "Preparing…" : "PDF"}
-            </>
-          )}
-        </PDFDownloadLink>
+        <DownloadPdfButton lead={lead} className="flex-1" label="PDF" variant="secondary" />
       </div>
     </div>
   );

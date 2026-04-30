@@ -11,9 +11,19 @@ import { OfferCard } from "./OfferCard";
 import { LeadFooter } from "./LeadFooter";
 import { StickyMobileBar } from "./StickyMobileBar";
 import { staggerContainer } from "@/lib/motion";
+import { useMounted } from "@/lib/use-mounted";
 import type { Lead } from "@/lib/supabase";
 
 export function LeadView({ lead }: { lead: Lead }) {
+  // Drive the page-level entrance animation off a mount flag rather than
+  // `whileInView`. With `whileInView` + `viewport.once`, framer-motion runs an
+  // intersection check the moment the element mounts; for a card that is
+  // already in the viewport on first paint, that can flip the visible state in
+  // the same tick as hydration and produce subtle SSR/CSR DOM divergence
+  // (React error #418 in production). A mount gate guarantees server HTML and
+  // first client paint are byte-identical, then animates after hydration.
+  const mounted = useMounted();
+
   return (
     <div className="min-h-screen flex flex-col pb-24 md:pb-0">
       <Nav />
@@ -24,8 +34,7 @@ export function LeadView({ lead }: { lead: Lead }) {
         <m.div
           variants={staggerContainer}
           initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "0px 0px -10% 0px" }}
+          animate={mounted ? "visible" : "hidden"}
           className="max-w-3xl mx-auto px-5 sm:px-6 py-10 sm:py-14 space-y-5"
         >
           <SummaryCard lead={lead} />

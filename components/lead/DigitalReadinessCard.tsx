@@ -6,6 +6,7 @@ import { Card, CardEyebrow } from "@/components/ui/Card";
 import { RadialChart } from "@/components/charts/RadialChart";
 import { staggerItem } from "@/lib/motion";
 import { humanize } from "@/lib/utils";
+import { useMounted } from "@/lib/use-mounted";
 import type { Lead } from "@/lib/supabase";
 
 interface ScoreBarProps {
@@ -19,7 +20,13 @@ function ScoreBar({ label, value, max, delay = 0 }: ScoreBarProps) {
   const ref = useRef<HTMLDivElement | null>(null);
   const inView = useInView(ref, { once: true, margin: "0px 0px -10% 0px" });
   const reduce = useReducedMotion();
+  const mounted = useMounted();
   const pct = Math.max(0, Math.min(100, (value / max) * 100));
+
+  // Initial state must be identical on the server and on the first client
+  // paint. We only let `inView` / `reduce` influence the animation once the
+  // component has mounted on the client — this avoids React error #418.
+  const target = mounted && (inView || reduce) ? `${pct}%` : 0;
 
   return (
     <div ref={ref} className="text-sm">
@@ -32,8 +39,8 @@ function ScoreBar({ label, value, max, delay = 0 }: ScoreBarProps) {
       </div>
       <div className="h-1.5 rounded-full bg-line overflow-hidden">
         <m.div
-          initial={reduce ? { width: `${pct}%` } : { width: 0 }}
-          animate={inView ? { width: `${pct}%` } : reduce ? { width: `${pct}%` } : { width: 0 }}
+          initial={{ width: 0 }}
+          animate={{ width: target }}
           transition={{ duration: 0.8, delay, ease: [0.22, 1, 0.36, 1] }}
           className="h-full rounded-full bg-gradient-to-r from-convergeo-orange to-convergeo-400"
         />

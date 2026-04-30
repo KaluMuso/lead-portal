@@ -1,13 +1,10 @@
 import { Logo } from "@/components/ui/Logo";
+import { formatLongDate } from "@/lib/format";
 
 export function LeadFooter({ lastEnrichedAt }: { lastEnrichedAt: string | null }) {
-  const refreshed = lastEnrichedAt
-    ? new Date(lastEnrichedAt).toLocaleDateString(undefined, {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-      })
-    : "—";
+  // Locale-pinned: SSR (Node, en-US default) and client must agree on the exact
+  // string to avoid React hydration error #418. See lib/format.ts.
+  const refreshed = formatLongDate(lastEnrichedAt);
 
   return (
     <footer className="mt-16 pt-8 border-t border-line text-xs text-muted">

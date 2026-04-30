@@ -1,6 +1,7 @@
 "use client";
 
 import { Document, Page, Text, View, StyleSheet, Svg, Rect, Circle, Path, G } from "@react-pdf/renderer";
+import { formatLongDate } from "@/lib/format";
 import type { Lead } from "@/lib/supabase";
 
 const ORANGE = "#cd5c34";
@@ -177,11 +178,7 @@ export interface LeadProfilePdfProps {
 }
 
 export function LeadProfilePdf({ lead }: LeadProfilePdfProps) {
-  const generated = new Date().toLocaleDateString(undefined, {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const generated = formatLongDate(new Date());
 
   let breakdown: Record<string, number> = {};
   try {

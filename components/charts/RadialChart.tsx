@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useInView, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
+import { useMounted } from "@/lib/use-mounted";
 
 interface RadialChartProps {
   /** Value 0..max */
@@ -39,14 +40,17 @@ export function RadialChart({
   const ref = useRef<HTMLDivElement | null>(null);
   const inView = useInView(ref, { once: true, margin: "0px" });
   const reduce = useReducedMotion();
+  const mounted = useMounted();
 
   const clampedTarget = Math.max(0, Math.min(value, max));
-  // Pre-fill final state for reduced-motion users so we never need a sync setState in effect.
-  const [progress, setProgress] = useState(() => (reduce ? clampedTarget / max : 0));
-  const [display, setDisplay] = useState(() => (reduce ? clampedTarget : 0));
+
+  // Animation state is *only* used for the rAF easing path. Initial values are
+  // 0 on both server and the first client paint to guarantee identical HTML.
+  const [animProgress, setAnimProgress] = useState(0);
+  const [animDisplay, setAnimDisplay] = useState(0);
 
   useEffect(() => {
-    if (!inView || reduce) return;
+    if (!mounted || !inView || reduce) return;
     const start = performance.now();
     const duration = 1200;
     let frame = 0;
@@ -54,13 +58,20 @@ export function RadialChart({
       const t = Math.min(1, (now - start) / duration);
       // easeOutCubic
       const eased = 1 - Math.pow(1 - t, 3);
-      setProgress((clampedTarget / max) * eased);
-      setDisplay(Math.round(clampedTarget * eased));
+      setAnimProgress((clampedTarget / max) * eased);
+      setAnimDisplay(Math.round(clampedTarget * eased));
       if (t < 1) frame = requestAnimationFrame(tick);
     };
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
-  }, [inView, clampedTarget, max, reduce]);
+  }, [mounted, inView, clampedTarget, max, reduce]);
+
+  // For reduced-motion users we snap to the final value at *render* time once
+  // mounted — no setState in effect, no hydration divergence (server still
+  // renders the 0 state because `mounted` is false during SSR + first paint).
+  const showFinal = mounted && reduce;
+  const progress = showFinal ? clampedTarget / max : animProgress;
+  const display = showFinal ? clampedTarget : animDisplay;
 
   const radius = (size - thickness) / 2;
   const circumference = 2 * Math.PI * radius;
