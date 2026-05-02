@@ -1,33 +1,46 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
+import { verifyAdmin } from "@/lib/admin-auth";
 
 export const runtime = "nodejs";
-
-async function verifyAdmin(req: NextRequest): Promise<boolean> {
-  const cookie = req.cookies.get("convergeo_admin")?.value;
-  if (!cookie) return false;
-  const expected = process.env.ADMIN_PASSWORD;
-  if (!expected) return false;
-  const enc = new TextEncoder();
-  const buf = await crypto.subtle.digest("SHA-256", enc.encode(expected));
-  const hash = Array.from(new Uint8Array(buf))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-  return cookie === hash;
-}
+export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const status = req.nextUrl.searchParams.get("pipeline_status");
+
   const sb = getServiceClient();
-  const { data, error } = await sb
+  let q = sb
     .from("company_cold_leads")
     .select(
-      "id, access_token, company_name, sector, primary_city, contact_email, digital_score, pipeline_status, email_verification_status, last_enriched_at"
+      [
+        "id",
+        "access_token",
+        "company_name",
+        "trading_name",
+        "summary",
+        "sector",
+        "primary_city",
+        "primary_province",
+        "contact_email",
+        "digital_score",
+        "pipeline_status",
+        "email_verification_status",
+        "priority",
+        "last_enriched_at",
+      ].join(", ")
     )
     .order("id", { ascending: false })
-    .limit(500);
+    .limit(4000);
+
+  if (status) {
+    q = q.eq("pipeline_status", status);
+  }
+
+  const { data, error } = await q;
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });

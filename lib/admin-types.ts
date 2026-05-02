@@ -2,24 +2,38 @@ export type AdminLead = {
   id: number;
   access_token: string;
   company_name: string | null;
+  trading_name?: string | null;
+  summary?: string | null;
   sector: string | null;
   primary_city: string | null;
+  primary_province?: string | null;
   contact_email: string | null;
   digital_score: number | null;
   pipeline_status: string | null;
   email_verification_status: string | null;
+  priority?: string | null;
   last_enriched_at: string | null;
 };
 
 export type AnalyticsKpis = {
   total: number;
   awaiting: number;
+  /** Alias for awaiting — overview KPI copy */
+  awaitingApproval?: number;
   sent7d: number;
   sentDelta: number | null;
   replyRate: number;
   enrichedSpark: number[];
   sentSpark: number[];
   createdSpark: number[];
+  /** Strict `pipeline_status = sent` */
+  sent?: number;
+  sentStrict?: number;
+  replied?: number;
+  meetingsBooked?: number;
+  totalLeads?: number;
+  /** Sent / replied / meeting — outreach denominator helper */
+  outreachSent?: number;
 };
 
 export type AnalyticsResponse = {
@@ -27,9 +41,19 @@ export type AnalyticsResponse = {
   funnel: Array<{ status: string; count: number }>;
   verification: Array<{ status: string; count: number }>;
   daily: Array<{ date: string; count: number }>;
+  sendVelocity?: Array<{ date: string; email: number; whatsapp: number }>;
   sectors: Array<{ sector: string; count: number }>;
   cities: Array<{ city: string; count: number }>;
   scoreDistribution: Array<{ bucket: string; count: number }>;
+  scoreHistogramDetailed?: Array<{ bucket: string; count: number }>;
+  topSectorsByAvgScore?: Array<{ sector: string; avgScore: number; count: number }>;
+  pipelineDonut?: Array<{ status: string; count: number }>;
+  recentActivity?: Array<{
+    id: number;
+    label: string;
+    pipeline_status: string;
+    at: string;
+  }>;
   generatedAt: string;
 };
 

@@ -2,7 +2,16 @@
 
 import useSWR from "swr";
 import { useMemo, useState } from "react";
-import { ArrowUpDown, ChevronLeft, ChevronRight, ExternalLink, RotateCw, Search } from "lucide-react";
+import {
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  Download,
+  ExternalLink,
+  RotateCw,
+  Search,
+} from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Badge, pipelineVariant, verificationVariant } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
@@ -17,17 +26,41 @@ const fetcher = async (url: string) => {
   return r.json();
 };
 
-type SortKey = "id" | "company_name" | "digital_score" | "pipeline_status";
+type SortKey =
+  | "id"
+  | "company_name"
+  | "trading_name"
+  | "digital_score"
+  | "pipeline_status"
+  | "sector"
+  | "primary_city"
+  | "email_verification_status";
 type SortDir = "asc" | "desc";
 
-const STATUS_FILTERS = [
-  { id: "all", label: "All" },
-  { id: "awaiting_approval", label: "Awaiting" },
-  { id: "approved", label: "Approved" },
-  { id: "sent", label: "Sent" },
-  { id: "replied", label: "Replied" },
-  { id: "skipped", label: "Skipped" },
+const PIPELINE_OPTIONS = [
+  "awaiting_approval",
+  "approved",
+  "sent",
+  "replied",
+  "meeting_booked",
+  "skipped",
+  "unsubscribed",
+  "new",
 ] as const;
+
+const COL_DEFS: Array<{ id: string; label: string }> = [
+  { id: "select", label: "" },
+  { id: "id", label: "ID" },
+  { id: "company_name", label: "Company" },
+  { id: "sector", label: "Sector" },
+  { id: "primary_city", label: "City" },
+  { id: "contact_email", label: "Email" },
+  { id: "digital_score", label: "Score" },
+  { id: "pipeline_status", label: "Status" },
+  { id: "email_verification_status", label: "Email check" },
+  { id: "priority", label: "Priority" },
+  { id: "link", label: "Link" },
+];
 
 const PAGE_SIZE = 50;
 
@@ -39,27 +72,98 @@ export function LeadsTab() {
   );
 
   const [filter, setFilter] = useState("");
-  const [statusFilter, setStatusFilter] = useState<string>("all");
+  const [pipelineSel, setPipelineSel] = useState<Set<string>>(new Set());
+  const [sectorSel, setSectorSel] = useState<Set<string>>(new Set());
+  const [citySel, setCitySel] = useState<Set<string>>(new Set());
+  const [verSel, setVerSel] = useState<Set<string>>(new Set());
+  const [prioritySel, setPrioritySel] = useState<Set<string>>(new Set());
+
   const [sortKey, setSortKey] = useState<SortKey>("id");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [page, setPage] = useState(0);
   const [openLeadId, setOpenLeadId] = useState<number | null>(null);
+  const [selected, setSelected] = useState<Set<number>>(new Set());
+  const [showCols, setShowCols] = useState(false);
+  const [visible, setVisible] = useState<Record<string, boolean>>(() => {
+    const o: Record<string, boolean> = { select: true };
+    for (const c of COL_DEFS) {
+      if (c.id !== "select") o[c.id] = true;
+    }
+    return o;
+  });
 
   const leads = useMemo(() => data?.leads ?? [], [data?.leads]);
 
+  const sectors = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of leads) {
+      if (l.sector?.trim()) s.add(l.sector.trim());
+    }
+    return [...s].sort();
+  }, [leads]);
+
+  const cities = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of leads) {
+      if (l.primary_city?.trim()) s.add(l.primary_city.trim());
+    }
+    return [...s].sort();
+  }, [leads]);
+
+  const verOpts = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of leads) {
+      s.add(l.email_verification_status || "—");
+    }
+    return [...s].sort();
+  }, [leads]);
+
+  const priorityOpts = useMemo(() => {
+    const s = new Set<string>();
+    for (const l of leads) {
+      if (l.priority != null && String(l.priority).trim()) s.add(String(l.priority).trim());
+    }
+    return [...s].sort();
+  }, [leads]);
+
   const filtered = useMemo(() => {
     let rows = leads;
-    if (statusFilter !== "all") {
-      rows = rows.filter((l) => l.pipeline_status === statusFilter);
+
+    if (pipelineSel.size > 0) {
+      rows = rows.filter((l) => pipelineSel.has(l.pipeline_status || ""));
     }
+    if (sectorSel.size > 0) {
+      rows = rows.filter((l) => l.sector && sectorSel.has(l.sector.trim()));
+    }
+    if (citySel.size > 0) {
+      rows = rows.filter((l) => l.primary_city && citySel.has(l.primary_city.trim()));
+    }
+    if (verSel.size > 0) {
+      rows = rows.filter((l) => verSel.has(l.email_verification_status || "—"));
+    }
+    if (prioritySel.size > 0) {
+      rows = rows.filter(
+        (l) => l.priority != null && prioritySel.has(String(l.priority).trim())
+      );
+    }
+
     if (filter) {
       const q = filter.toLowerCase();
       rows = rows.filter((l) =>
-        [l.company_name, l.sector, l.primary_city, l.contact_email, l.pipeline_status]
+        [
+          l.company_name,
+          l.trading_name,
+          l.summary,
+          l.sector,
+          l.primary_city,
+          l.contact_email,
+          l.pipeline_status,
+        ]
           .filter(Boolean)
           .some((v) => String(v).toLowerCase().includes(q))
       );
     }
+
     rows = [...rows].sort((a, b) => {
       const av = a[sortKey];
       const bv = b[sortKey];
@@ -70,7 +174,17 @@ export function LeadsTab() {
       return 0;
     });
     return rows;
-  }, [leads, filter, statusFilter, sortKey, sortDir]);
+  }, [
+    leads,
+    filter,
+    sortKey,
+    sortDir,
+    pipelineSel,
+    sectorSel,
+    citySel,
+    verSel,
+    prioritySel,
+  ]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -85,40 +199,125 @@ export function LeadsTab() {
     }
   }
 
+  function togglePipeline(id: string) {
+    setPipelineSel((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      setPage(0);
+      return n;
+    });
+  }
+
+  function toggleSetTag(
+    setter: React.Dispatch<React.SetStateAction<Set<string>>>,
+    id: string
+  ) {
+    setter((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      setPage(0);
+      return n;
+    });
+  }
+
+  async function bulkPatch(pipeline_status: "skipped" | "awaiting_approval") {
+    const ids = [...selected];
+    if (ids.length === 0) return;
+    const r = await fetch("/api/admin/leads/bulk", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ ids, pipeline_status }),
+    });
+    if (!r.ok) return;
+    setSelected(new Set());
+    mutate();
+  }
+
+  function exportCsv() {
+    const cols = COL_DEFS.filter(
+      (c) => c.id !== "select" && c.id !== "link" && visible[c.id]
+    );
+    const header = cols.map((c) => c.label).join(",");
+    const lines = filtered.map((l) =>
+      cols
+        .map((c) => {
+          const key = c.id as keyof AdminLead;
+          const v = l[key];
+          const s = v == null ? "" : String(v).replaceAll('"', '""');
+          return `"${s}"`;
+        })
+        .join(",")
+    );
+    const csv = [header, ...lines].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `convergeo-leads-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const allPageSelected =
+    pageRows.length > 0 && pageRows.every((r) => selected.has(r.id));
+
+  function toggleSelectPage() {
+    if (allPageSelected) {
+      setSelected((prev) => {
+        const n = new Set(prev);
+        for (const r of pageRows) n.delete(r.id);
+        return n;
+      });
+    } else {
+      setSelected((prev) => {
+        const n = new Set(prev);
+        for (const r of pageRows) n.add(r.id);
+        return n;
+      });
+    }
+  }
+
+  function toggleRow(id: number) {
+    setSelected((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
+  }
+
   return (
     <div className="space-y-4">
-      {/* Toolbar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          {STATUS_FILTERS.map((s) => {
-            const active = statusFilter === s.id;
-            const count =
-              s.id === "all"
-                ? leads.length
-                : leads.filter((l) => l.pipeline_status === s.id).length;
-            return (
-              <button
-                key={s.id}
-                onClick={() => {
-                  setStatusFilter(s.id);
-                  setPage(0);
-                }}
-                className={cn(
-                  "inline-flex items-center gap-2 rounded-full text-xs font-medium px-3 py-1.5 border transition-colors",
-                  active
-                    ? "bg-convergeo-orange text-white border-convergeo-orange"
-                    : "bg-surface text-muted border-line hover:text-ink hover:border-strong"
-                )}
-              >
-                {s.label}
-                <span className={cn("tabular-nums text-[10px]", active ? "text-white/85" : "text-subtle")}>
-                  {count}
-                </span>
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap gap-2 items-center">
+          <Button variant="secondary" size="sm" onClick={() => setShowCols((v) => !v)}>
+            <Columns3 className="h-3.5 w-3.5 mr-1" />
+            Columns
+          </Button>
+          <Button variant="secondary" size="sm" onClick={exportCsv}>
+            <Download className="h-3.5 w-3.5 mr-1" />
+            Export CSV
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={selected.size === 0}
+            onClick={() => bulkPatch("skipped")}
+          >
+            Mark skipped ({selected.size})
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={selected.size === 0}
+            onClick={() => bulkPatch("awaiting_approval")}
+          >
+            Reset to awaiting ({selected.size})
+          </Button>
         </div>
-
         <div className="flex items-center gap-2">
           <div className="relative">
             <Search className="h-4 w-4 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
@@ -129,7 +328,7 @@ export function LeadsTab() {
                 setFilter(e.target.value);
                 setPage(0);
               }}
-              placeholder="Search company, sector, city, email…"
+              placeholder="Search name, summary, sector, city…"
               className="h-9 w-72 max-w-full pl-8 pr-3 rounded-lg bg-surface border border-line text-sm placeholder:text-subtle focus:outline-none focus:ring-2 focus:ring-convergeo-orange/60 focus:border-transparent"
             />
           </div>
@@ -140,7 +339,149 @@ export function LeadsTab() {
         </div>
       </div>
 
-      {/* Table */}
+      {showCols && (
+        <Card padding="md" className="flex flex-wrap gap-3">
+          {COL_DEFS.filter((c) => c.id !== "select" && c.id !== "link").map((c) => (
+            <label key={c.id} className="inline-flex items-center gap-2 text-xs cursor-pointer">
+              <input
+                type="checkbox"
+                checked={visible[c.id] ?? false}
+                onChange={(e) =>
+                  setVisible((v) => ({ ...v, [c.id]: e.target.checked }))
+                }
+              />
+              {c.label}
+            </label>
+          ))}
+        </Card>
+      )}
+
+      {/* Filters */}
+      <div className="space-y-2">
+        <p className="text-[11px] uppercase tracking-wider text-muted font-medium">Pipeline</p>
+        <div className="flex flex-wrap gap-1.5">
+          {PIPELINE_OPTIONS.map((id) => {
+            const count = leads.filter((l) => l.pipeline_status === id).length;
+            const narrowed = pipelineSel.size > 0;
+            const picked = pipelineSel.has(id);
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => togglePipeline(id)}
+                className={cn(
+                  "rounded-full text-xs font-medium px-2.5 py-1 border transition-colors",
+                  !narrowed && "bg-elevated text-muted border-line hover:border-strong",
+                  narrowed &&
+                    picked &&
+                    "bg-convergeo-orange text-white border-convergeo-orange",
+                  narrowed && !picked && "opacity-45 border-line bg-surface text-subtle"
+                )}
+              >
+                {humanize(id)}{" "}
+                <span className="tabular-nums opacity-80">{count}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="text-xs text-convergeo-orange underline px-2"
+            onClick={() => {
+              setPipelineSel(new Set());
+              setPage(0);
+            }}
+          >
+            Clear pipeline filter
+          </button>
+        </div>
+
+        {sectors.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 items-start">
+            <span className="text-[11px] text-muted shrink-0 mt-1 w-14">Sector</span>
+            <div className="flex flex-wrap gap-1">
+              {sectors.slice(0, 24).map((sec) => (
+                <button
+                  key={sec}
+                  type="button"
+                  onClick={() => toggleSetTag(setSectorSel, sec)}
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] border",
+                    sectorSel.has(sec)
+                      ? "border-convergeo-orange bg-convergeo-orange/10"
+                      : "border-line bg-elevated"
+                  )}
+                >
+                  {humanize(sec)}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {cities.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 items-start">
+            <span className="text-[11px] text-muted shrink-0 mt-1 w-14">City</span>
+            <div className="flex flex-wrap gap-1 max-h-24 overflow-y-auto">
+              {cities.slice(0, 36).map((city) => (
+                <button
+                  key={city}
+                  type="button"
+                  onClick={() => toggleSetTag(setCitySel, city)}
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] border",
+                    citySel.has(city)
+                      ? "border-convergeo-orange bg-convergeo-orange/10"
+                      : "border-line bg-elevated"
+                  )}
+                >
+                  {city}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-wrap gap-1.5 items-center">
+          <span className="text-[11px] text-muted">Verification</span>
+          {verOpts.map((v) => (
+            <button
+              key={v}
+              type="button"
+              onClick={() => toggleSetTag(setVerSel, v)}
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px] border",
+                verSel.has(v)
+                  ? "border-convergeo-orange bg-convergeo-orange/10"
+                  : "border-line bg-elevated"
+              )}
+            >
+              {humanize(v)}
+            </button>
+          ))}
+        </div>
+
+        {priorityOpts.length > 0 && (
+          <div className="flex flex-wrap gap-1.5 items-center">
+            <span className="text-[11px] text-muted">Priority</span>
+            {priorityOpts.map((p) => (
+              <button
+                key={p}
+                type="button"
+                onClick={() => toggleSetTag(setPrioritySel, p)}
+                className={cn(
+                  "rounded-full px-2 py-0.5 text-[11px] border",
+                  prioritySel.has(p)
+                    ? "border-convergeo-orange bg-convergeo-orange/10"
+                    : "border-line bg-elevated"
+                )}
+              >
+                {p}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
       <Card padding="none" className="overflow-hidden">
         {error && (
           <div className="p-4 text-sm text-red-600 dark:text-red-400">
@@ -151,29 +492,79 @@ export function LeadsTab() {
           <table className="w-full text-sm">
             <thead className="bg-elevated border-b border-line text-left text-[11px] uppercase tracking-wider text-muted">
               <tr>
-                <ThSort label="ID" k="id" sortKey={sortKey} dir={sortDir} onClick={toggleSort} className="w-16" />
-                <ThSort label="Company" k="company_name" sortKey={sortKey} dir={sortDir} onClick={toggleSort} />
-                <th className="px-4 py-3 font-medium">Sector</th>
-                <th className="px-4 py-3 font-medium">City</th>
-                <th className="px-4 py-3 font-medium">Email</th>
-                <ThSort label="Score" k="digital_score" sortKey={sortKey} dir={sortDir} onClick={toggleSort} className="w-20" />
-                <ThSort
-                  label="Status"
-                  k="pipeline_status"
-                  sortKey={sortKey}
-                  dir={sortDir}
-                  onClick={toggleSort}
-                  className="w-40"
-                />
-                <th className="px-4 py-3 font-medium">Email check</th>
-                <th className="px-4 py-3 font-medium w-24 text-right">Link</th>
+                {visible.select !== false && (
+                  <th className="px-3 py-3 w-10">
+                    <input
+                      type="checkbox"
+                      checked={allPageSelected}
+                      onChange={toggleSelectPage}
+                      aria-label="Select page"
+                    />
+                  </th>
+                )}
+                {visible.id && (
+                  <ThSort label="ID" k="id" sortKey={sortKey} dir={sortDir} onClick={toggleSort} className="w-16" />
+                )}
+                {visible.company_name && (
+                  <ThSort
+                    label="Company"
+                    k="company_name"
+                    sortKey={sortKey}
+                    dir={sortDir}
+                    onClick={toggleSort}
+                  />
+                )}
+                {visible.sector && (
+                  <ThSort label="Sector" k="sector" sortKey={sortKey} dir={sortDir} onClick={toggleSort} />
+                )}
+                {visible.primary_city && (
+                  <ThSort
+                    label="City"
+                    k="primary_city"
+                    sortKey={sortKey}
+                    dir={sortDir}
+                    onClick={toggleSort}
+                  />
+                )}
+                {visible.contact_email && <th className="px-4 py-3 font-medium">Email</th>}
+                {visible.digital_score && (
+                  <ThSort
+                    label="Score"
+                    k="digital_score"
+                    sortKey={sortKey}
+                    dir={sortDir}
+                    onClick={toggleSort}
+                    className="w-20"
+                  />
+                )}
+                {visible.pipeline_status && (
+                  <ThSort
+                    label="Status"
+                    k="pipeline_status"
+                    sortKey={sortKey}
+                    dir={sortDir}
+                    onClick={toggleSort}
+                    className="w-40"
+                  />
+                )}
+                {visible.email_verification_status && (
+                  <ThSort
+                    label="Email check"
+                    k="email_verification_status"
+                    sortKey={sortKey}
+                    dir={sortDir}
+                    onClick={toggleSort}
+                  />
+                )}
+                {visible.priority && <th className="px-4 py-3 font-medium">Priority</th>}
+                {visible.link && <th className="px-4 py-3 font-medium w-24 text-right">Link</th>}
               </tr>
             </thead>
             <tbody>
               {isLoading ? (
                 Array.from({ length: 8 }).map((_, i) => (
                   <tr key={i} className="border-b border-line last:border-b-0">
-                    {Array.from({ length: 9 }).map((_, j) => (
+                    {Array.from({ length: 12 }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <Skeleton className="h-3 w-full" />
                       </td>
@@ -182,7 +573,7 @@ export function LeadsTab() {
                 ))
               ) : pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center py-16 text-muted">
+                  <td colSpan={12} className="text-center py-16 text-muted">
                     No leads match the current filter.
                   </td>
                 </tr>
@@ -193,52 +584,88 @@ export function LeadsTab() {
                     onClick={() => setOpenLeadId(l.id)}
                     className="border-b border-line last:border-b-0 hover:bg-elevated cursor-pointer transition-colors"
                   >
-                    <td className="px-4 py-3 tabular-nums text-muted">{l.id}</td>
-                    <td className="px-4 py-3 font-medium text-ink">{l.company_name || "—"}</td>
-                    <td className="px-4 py-3 text-muted">{humanize(l.sector || "")}</td>
-                    <td className="px-4 py-3 text-muted">{l.primary_city || "—"}</td>
-                    <td className="px-4 py-3 text-muted truncate max-w-[200px]">
-                      {l.contact_email || "—"}
-                    </td>
-                    <td className="px-4 py-3 tabular-nums">
-                      {typeof l.digital_score === "number" ? (
-                        <span
-                          className={cn(
-                            "inline-flex items-center justify-center rounded-md px-2 py-0.5 font-medium text-xs tabular-nums",
-                            l.digital_score >= 60
-                              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
-                              : l.digital_score >= 30
-                              ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
-                              : "bg-red-500/10 text-red-700 dark:text-red-300"
-                          )}
+                    {visible.select !== false && (
+                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={selected.has(l.id)}
+                          onChange={() => toggleRow(l.id)}
+                          aria-label={`Select ${l.company_name}`}
+                        />
+                      </td>
+                    )}
+                    {visible.id && (
+                      <td className="px-4 py-3 tabular-nums text-muted">{l.id}</td>
+                    )}
+                    {visible.company_name && (
+                      <td className="px-4 py-3 font-medium text-ink">
+                        <div>{l.company_name || "—"}</div>
+                        {l.trading_name && (
+                          <div className="text-[11px] text-muted font-normal">{l.trading_name}</div>
+                        )}
+                      </td>
+                    )}
+                    {visible.sector && (
+                      <td className="px-4 py-3 text-muted">{humanize(l.sector || "")}</td>
+                    )}
+                    {visible.primary_city && (
+                      <td className="px-4 py-3 text-muted">{l.primary_city || "—"}</td>
+                    )}
+                    {visible.contact_email && (
+                      <td className="px-4 py-3 text-muted truncate max-w-[200px]">
+                        {l.contact_email || "—"}
+                      </td>
+                    )}
+                    {visible.digital_score && (
+                      <td className="px-4 py-3 tabular-nums">
+                        {typeof l.digital_score === "number" ? (
+                          <span
+                            className={cn(
+                              "inline-flex items-center justify-center rounded-md px-2 py-0.5 font-medium text-xs tabular-nums",
+                              l.digital_score >= 60
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                                : l.digital_score >= 30
+                                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                                  : "bg-red-500/10 text-red-700 dark:text-red-300"
+                            )}
+                          >
+                            {l.digital_score}
+                          </span>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+                    )}
+                    {visible.pipeline_status && (
+                      <td className="px-4 py-3">
+                        <Badge variant={pipelineVariant(l.pipeline_status)} dot>
+                          {humanize(l.pipeline_status || "—")}
+                        </Badge>
+                      </td>
+                    )}
+                    {visible.email_verification_status && (
+                      <td className="px-4 py-3">
+                        <Badge variant={verificationVariant(l.email_verification_status)} size="sm">
+                          {humanize(l.email_verification_status || "—")}
+                        </Badge>
+                      </td>
+                    )}
+                    {visible.priority && (
+                      <td className="px-4 py-3 text-muted text-xs">{l.priority ?? "—"}</td>
+                    )}
+                    {visible.link && (
+                      <td className="px-4 py-3 text-right">
+                        <a
+                          href={`/lead/${l.access_token}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex items-center gap-1 text-convergeo-orange hover:underline text-xs"
                         >
-                          {l.digital_score}
-                        </span>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={pipelineVariant(l.pipeline_status)} dot>
-                        {humanize(l.pipeline_status || "—")}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3">
-                      <Badge variant={verificationVariant(l.email_verification_status)} size="sm">
-                        {humanize(l.email_verification_status || "—")}
-                      </Badge>
-                    </td>
-                    <td className="px-4 py-3 text-right">
-                      <a
-                        href={`/lead/${l.access_token}`}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex items-center gap-1 text-convergeo-orange hover:underline text-xs"
-                      >
-                        view <ExternalLink className="h-3 w-3" />
-                      </a>
-                    </td>
+                          view <ExternalLink className="h-3 w-3" />
+                        </a>
+                      </td>
+                    )}
                   </tr>
                 ))
               )}
@@ -246,7 +673,6 @@ export function LeadsTab() {
           </table>
         </div>
 
-        {/* Pagination */}
         {!isLoading && filtered.length > 0 && (
           <div className="flex items-center justify-between px-4 py-3 border-t border-line text-xs text-muted bg-elevated/40">
             <div>
@@ -312,6 +738,7 @@ function ThSort({
   return (
     <th className={cn("px-4 py-3 font-medium", className)}>
       <button
+        type="button"
         onClick={() => onClick(k)}
         className={cn(
           "inline-flex items-center gap-1 transition-colors",

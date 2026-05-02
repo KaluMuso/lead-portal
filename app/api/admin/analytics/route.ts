@@ -15,6 +15,13 @@ type LeadRow = {
   last_enriched_at: string | null;
   created_at: string | null;
   sent_at: string | null;
+  updated_at: string | null;
+  company_name: string | null;
+  trading_name: string | null;
+  notes: string | null;
+  whatsapp_body: string | null;
+  replied_at: string | null;
+  meeting_booked_at: string | null;
 };
 
 const FUNNEL_ORDER = [
@@ -45,6 +52,21 @@ function daysAgo(n: number) {
   return d;
 }
 
+function hasReplied(l: LeadRow): boolean {
+  if (l.replied_at) return true;
+  const s = l.pipeline_status;
+  return s === "replied" || s === "meeting_booked";
+}
+
+function hasMeetingBooked(l: LeadRow): boolean {
+  if (l.meeting_booked_at) return true;
+  return l.pipeline_status === "meeting_booked";
+}
+
+function activityTimestamp(l: LeadRow): string | null {
+  return l.updated_at || l.last_enriched_at || l.created_at;
+}
+
 export async function GET(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -52,22 +74,57 @@ export async function GET(req: NextRequest) {
 
   const sb = getServiceClient();
 
-  // Single fetch — analytics on hundreds of rows is cheap. Order by id desc.
+  const selectCols = [
+    "id",
+    "pipeline_status",
+    "email_verification_status",
+    "sector",
+    "primary_city",
+    "digital_score",
+    "last_enriched_at",
+    "created_at",
+    "sent_at",
+    "updated_at",
+    "company_name",
+    "trading_name",
+    "notes",
+    "whatsapp_body",
+    "contact_email",
+    "whatsapp",
+    "facebook",
+    "linkedin",
+    "instagram",
+    "summary",
+    "conversion_trigger",
+    "replied_at",
+    "meeting_booked_at",
+  ].join(", ");
+
   const { data, error } = await sb
     .from("company_cold_leads")
-    .select(
-      "id, pipeline_status, email_verification_status, sector, primary_city, digital_score, last_enriched_at, created_at, sent_at"
-    )
-    .limit(5000);
+    .select(selectCols)
+    .limit(8000);
 
   if (error) {
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
-  const leads = (data || []) as LeadRow[];
+  const leads = (data || []) as unknown as LeadRow[];
 
-  // KPIs
   const total = leads.length;
-  const awaiting = leads.filter((l) => l.pipeline_status === "awaiting_approval").length;
+  const awaitingApproval = leads.filter((l) => l.pipeline_status === "awaiting_approval").length;
+  const sentStrict = leads.filter((l) => l.pipeline_status === "sent").length;
+  const replied = leads.filter(hasReplied).length;
+  const meetingsBooked = leads.filter(hasMeetingBooked).length;
+
+  const outreachDenominator = leads.filter((l) =>
+    ["sent", "replied", "meeting_booked"].includes(l.pipeline_status || "")
+  ).length;
+  const replyRate =
+    outreachDenominator === 0 ? 0 : Number(((replied / outreachDenominator) * 100).toFixed(1));
+
+  const outreachSent = leads.filter((l) =>
+    ["sent", "replied", "meeting_booked"].includes(l.pipeline_status || "")
+  ).length;
 
   const sevenDaysAgo = daysAgo(7).getTime();
   const fourteenDaysAgo = daysAgo(14).getTime();
@@ -84,11 +141,6 @@ export async function GET(req: NextRequest) {
   const sentDelta =
     sentPrev7d === 0 ? null : ((sent7d - sentPrev7d) / sentPrev7d) * 100;
 
-  const replied = leads.filter((l) => l.pipeline_status === "replied").length;
-  const sent = leads.filter((l) => l.pipeline_status === "sent" || l.pipeline_status === "replied" || l.pipeline_status === "meeting_booked").length;
-  const replyRate = sent === 0 ? 0 : (replied / sent) * 100;
-
-  // Funnel — counts by status, in canonical order
   const statusCounts = new Map<string, number>();
   for (const l of leads) {
     const s = l.pipeline_status || "new";
@@ -99,7 +151,6 @@ export async function GET(req: NextRequest) {
     count: statusCounts.get(status) ?? 0,
   })).filter((row) => row.count > 0);
 
-  // Verification breakdown
   const verCounts = new Map<string, number>();
   for (const l of leads) {
     const s = l.email_verification_status || "no_email";
@@ -109,7 +160,6 @@ export async function GET(req: NextRequest) {
     .map(([status, count]) => ({ status, count }))
     .sort((a, b) => b.count - a.count);
 
-  // Daily enrichment volume — last 30 days
   const daily: Array<{ date: string; count: number }> = [];
   const dailyMap = new Map<string, number>();
   for (let i = 29; i >= 0; i--) {
@@ -122,7 +172,19 @@ export async function GET(req: NextRequest) {
   }
   for (const [date, count] of dailyMap) daily.push({ date, count });
 
-  // 14-day spark series for KPIs
+  const sendVelocity: Array<{ date: string; email: number; whatsapp: number }> = [];
+  for (let i = 29; i >= 0; i--) {
+    const date = isoDate(daysAgo(i));
+    let email = 0;
+    let whatsapp = 0;
+    for (const l of leads) {
+      if (!l.sent_at || l.sent_at.slice(0, 10) !== date) continue;
+      if (l.whatsapp_body && String(l.whatsapp_body).trim()) whatsapp += 1;
+      else email += 1;
+    }
+    sendVelocity.push({ date, email, whatsapp });
+  }
+
   const spark14 = (filter: (l: LeadRow) => string | null) => {
     const map = new Map<string, number>();
     for (let i = 13; i >= 0; i--) map.set(isoDate(daysAgo(i)), 0);
@@ -136,11 +198,8 @@ export async function GET(req: NextRequest) {
   };
   const enrichedSpark = spark14((l) => l.last_enriched_at);
   const sentSpark = spark14((l) => l.sent_at);
-  // Awaiting "spark" = cumulative awaiting count would require state history; show
-  // a flat-ish series of created_at within the window as a stand-in for activity.
   const createdSpark = spark14((l) => l.created_at);
 
-  // Sectors — top 8
   const sectorCounts = new Map<string, number>();
   for (const l of leads) {
     if (!l.sector) continue;
@@ -151,7 +210,6 @@ export async function GET(req: NextRequest) {
     .sort((a, b) => b.count - a.count)
     .slice(0, 8);
 
-  // Cities — top 10
   const cityCounts = new Map<string, number>();
   for (const l of leads) {
     if (!l.primary_city) continue;
@@ -162,7 +220,6 @@ export async function GET(req: NextRequest) {
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
 
-  // Score histogram
   const scoreDistribution = SCORE_BUCKETS.map(({ bucket, min, max }) => ({
     bucket,
     count: leads.filter(
@@ -173,23 +230,91 @@ export async function GET(req: NextRequest) {
     ).length,
   }));
 
+  const scoreHistogramDetailed = Array.from({ length: 10 }, (_, i) => ({
+    bucket: `${i * 10}–${i * 10 + 9}`,
+    count: 0,
+  }));
+  for (const l of leads) {
+    if (typeof l.digital_score !== "number") continue;
+    const idx = Math.min(9, Math.floor(l.digital_score / 10));
+    scoreHistogramDetailed[idx].count += 1;
+  }
+
+  const sectorScoreAgg = new Map<string, { sum: number; n: number }>();
+  for (const l of leads) {
+    if (!l.sector || typeof l.digital_score !== "number") continue;
+    const cur = sectorScoreAgg.get(l.sector) ?? { sum: 0, n: 0 };
+    cur.sum += l.digital_score;
+    cur.n += 1;
+    sectorScoreAgg.set(l.sector, cur);
+  }
+  const topSectorsByAvgScore = Array.from(sectorScoreAgg.entries())
+    .map(([sector, { sum, n }]) => ({
+      sector,
+      avgScore: Number((sum / n).toFixed(1)),
+      count: n,
+    }))
+    .sort((a, b) => b.avgScore - a.avgScore)
+    .slice(0, 5);
+
+  const PIPELINE_DONUT_ORDER = [
+    "awaiting_approval",
+    "sent",
+    "skipped",
+    "replied",
+    "meeting_booked",
+    "unsubscribed",
+  ];
+  const pipelineDonut = PIPELINE_DONUT_ORDER.map((status) => ({
+    status,
+    count: statusCounts.get(status) ?? 0,
+  })).filter((r) => r.count > 0);
+
+  const recentActivity = [...leads]
+    .map((l) => ({ l, at: activityTimestamp(l) }))
+    .filter((x): x is { l: LeadRow; at: string } => Boolean(x.at))
+    .sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime())
+    .slice(0, 10)
+    .map(({ l, at }) => {
+      const name = l.trading_name || l.company_name || `Lead #${l.id}`;
+      const status = l.pipeline_status || "new";
+      return {
+        id: l.id,
+        label: `${name} · ${status.replace(/_/g, " ")}`,
+        pipeline_status: status,
+        at,
+      };
+    });
+
   return NextResponse.json({
     kpis: {
       total,
-      awaiting,
+      awaiting: awaitingApproval,
+      awaitingApproval,
+      sent: sentStrict,
+      sentStrict,
+      replied,
+      meetingsBooked,
+      replyRate,
+      totalLeads: total,
       sent7d,
       sentDelta,
-      replyRate: Number(replyRate.toFixed(1)),
       enrichedSpark,
       sentSpark,
       createdSpark,
+      outreachSent,
     },
     funnel,
     verification,
     daily,
+    sendVelocity,
     sectors,
     cities,
     scoreDistribution,
+    scoreHistogramDetailed,
+    topSectorsByAvgScore,
+    pipelineDonut,
+    recentActivity,
     generatedAt: new Date().toISOString(),
   });
 }

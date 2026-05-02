@@ -5,7 +5,7 @@ import { Coins, Cpu, FlaskConical, Timer } from "lucide-react";
 import { StatTile } from "@/components/ui/StatTile";
 import { StackedBarChartCard } from "@/components/charts/StackedBarChartCard";
 import { Card, CardEyebrow, CardTitle } from "@/components/ui/Card";
-import type { CostsResponse } from "@/lib/admin-types";
+import type { AnalyticsResponse, CostsResponse } from "@/lib/admin-types";
 
 const fetcher = async (url: string) => {
   const r = await fetch(url, { credentials: "include" });
@@ -16,12 +16,19 @@ const fetcher = async (url: string) => {
 const fmtUsd = (n: number) =>
   `$${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const DEAL_VALUE_USD = Number(process.env.NEXT_PUBLIC_DEAL_VALUE_USD ?? "5000");
+
 export function CostTab() {
   const { data, error, isLoading } = useSWR<CostsResponse>(
     "/api/admin/costs",
     fetcher,
     { revalidateOnFocus: false, refreshInterval: 120_000 }
   );
+
+  const { data: analytics } = useSWR<AnalyticsResponse>("/api/admin/analytics", fetcher, {
+    revalidateOnFocus: false,
+    refreshInterval: 120_000,
+  });
 
   if (error) {
     return (
@@ -36,6 +43,21 @@ export function CostTab() {
     t && t.qevCreditsTotal > 0
       ? Math.round((t.qevCreditsRemaining / t.qevCreditsTotal) * 100)
       : 0;
+
+  const totalLeads = analytics?.kpis?.total ?? analytics?.kpis?.totalLeads ?? 0;
+  const outreachSent = analytics?.kpis?.outreachSent ?? 0;
+  const replied = analytics?.kpis?.replied ?? 0;
+  const lifetimeUsd = t?.lifetime ?? 0;
+  const costPerEnriched =
+    totalLeads > 0 ? Number((lifetimeUsd / totalLeads).toFixed(3)) : null;
+  const costPerSent =
+    outreachSent > 0 ? Number((lifetimeUsd / outreachSent).toFixed(3)) : null;
+  const costPerReply =
+    replied > 0 ? Number((lifetimeUsd / replied).toFixed(3)) : null;
+  const breakevenReplies =
+    costPerReply && costPerReply > 0
+      ? Math.ceil(DEAL_VALUE_USD / costPerReply)
+      : null;
 
   return (
     <div className="space-y-5">
@@ -166,6 +188,60 @@ export function CostTab() {
               <code className="text-xs px-1 py-0.5 rounded bg-elevated border border-line">LIE_BACKLOG_PER_DAY</code> to
               project days-to-clear.
             </p>
+          )}
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+        <Card padding="lg">
+          <CardEyebrow>Cost per lead enriched</CardEyebrow>
+          <div className="mt-3 text-2xl font-semibold tabular-nums">
+            {costPerEnriched != null ? fmtUsd(costPerEnriched) : "—"}
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Lifetime OpenRouter estimate ÷ total leads · proxies Sonar + Claude stack before QEV line-item.
+          </p>
+        </Card>
+        <Card padding="lg">
+          <CardEyebrow>Cost per lead sent</CardEyebrow>
+          <div className="mt-3 text-2xl font-semibold tabular-nums">
+            {costPerSent != null ? fmtUsd(costPerSent) : "—"}
+          </div>
+          <p className="mt-2 text-xs text-muted">
+            Allocating the same lifetime estimate across outreach-sent cohort ({outreachSent} rows).
+          </p>
+        </Card>
+        <Card padding="lg">
+          <CardEyebrow>ROI framing</CardEyebrow>
+          <p className="mt-2 text-xs text-muted">
+            If one closed deal nets{" "}
+            <span className="text-ink font-medium tabular-nums">{fmtUsd(DEAL_VALUE_USD)}</span>{" "}
+            (<code className="text-[10px] px-1 rounded bg-elevated border border-line">NEXT_PUBLIC_DEAL_VALUE_USD</code>
+            ), and cost-per-reply is{" "}
+            <span className="text-ink font-medium">{costPerReply != null ? fmtUsd(costPerReply) : "—"}</span>, you need
+            roughly{" "}
+            <span className="text-ink font-semibold tabular-nums">
+              {breakevenReplies ?? "—"}
+            </span>{" "}
+            replies to break even on inference spend alone.
+          </p>
+          {breakevenReplies != null && replied > 0 && (
+            <div className="mt-4">
+              <div className="flex justify-between text-[11px] text-muted mb-1">
+                <span>Replies so far</span>
+                <span className="tabular-nums">
+                  {replied} / {breakevenReplies}
+                </span>
+              </div>
+              <div className="h-2 rounded-full bg-line overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-emerald-500/80"
+                  style={{
+                    width: `${Math.min(100, Math.round((replied / breakevenReplies) * 100))}%`,
+                  }}
+                />
+              </div>
+            </div>
           )}
         </Card>
       </div>

@@ -1,34 +1,15 @@
-"use client";
+import { OverviewDashboard } from "@/components/admin/OverviewDashboard";
 
-import { useState, useSyncExternalStore } from "react";
-import { AdminLogin } from "@/components/admin/AdminLogin";
-import { AdminDashboard } from "@/components/admin/AdminDashboard";
-
-const subscribe = (cb: () => void) => {
-  if (typeof window === "undefined") return () => {};
-  window.addEventListener("storage", cb);
-  return () => window.removeEventListener("storage", cb);
-};
-const getAuthSnapshot = () =>
-  typeof window !== "undefined" &&
-  sessionStorage.getItem("convergeo_admin") === "ok";
-const getAuthServerSnapshot = () => false;
-
-export default function AdminPage() {
-  const sessionAuthed = useSyncExternalStore(
-    subscribe,
-    getAuthSnapshot,
-    getAuthServerSnapshot
+export default function AdminOverviewPage() {
+  return (
+    <div className="space-y-2">
+      <div className="mb-6">
+        <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight">Overview</h1>
+        <p className="mt-1 text-sm text-muted">
+          Pipeline health, enrichment trends, and verification mix · Convergeo LIE
+        </p>
+      </div>
+      <OverviewDashboard />
+    </div>
   );
-  const [override, setOverride] = useState<boolean | null>(null);
-  const authed = override ?? sessionAuthed;
-
-  function signOut() {
-    sessionStorage.removeItem("convergeo_admin");
-    document.cookie = "convergeo_admin=; path=/; max-age=0";
-    setOverride(false);
-  }
-
-  if (!authed) return <AdminLogin onSuccess={() => setOverride(true)} />;
-  return <AdminDashboard onSignOut={signOut} />;
 }

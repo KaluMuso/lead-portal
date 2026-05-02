@@ -29,6 +29,8 @@ export const statusPalette: Record<string, string> = {
   risky_review: "#f59e0b",
   invalid: "#ef4444",
   no_email: "#94a3b8",
+  qev_error: "#f97316",
+  unsubscribed: "#64748b",
 };
 
 export function colorForIndex(i: number): string {
