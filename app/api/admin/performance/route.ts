@@ -13,7 +13,7 @@ type Lead = {
   sent_at: string | null;
   replied_at: string | null;
   whatsapp_body: string | null;
-  prompt_version: string | null;
+  prompt_version?: string | null;
 };
 
 function hasReplied(l: Lead) {
@@ -35,16 +35,24 @@ export async function GET(req: NextRequest) {
 
   const sb = getServiceClient();
 
-  const { data: leadsData, error: leadsErr } = await sb
+  let leads: Lead[] = [];
+  const full = await sb
     .from("company_cold_leads")
     .select(
       "id, sector, digital_score, pipeline_status, sent_at, replied_at, whatsapp_body, prompt_version"
     )
     .limit(8000);
 
-  if (leadsErr) return NextResponse.json({ error: leadsErr.message }, { status: 500 });
-
-  const leads = (leadsData || []) as Lead[];
+  if (full.error) {
+    const basic = await sb
+      .from("company_cold_leads")
+      .select("id, sector, digital_score, pipeline_status, sent_at, replied_at, whatsapp_body")
+      .limit(8000);
+    if (basic.error) return NextResponse.json({ error: basic.error.message }, { status: 500 });
+    leads = (basic.data || []) as Lead[];
+  } else {
+    leads = (full.data || []) as Lead[];
+  }
 
   const emailLeads = leads.filter(
     (l) => l.sent_at && !(l.whatsapp_body && String(l.whatsapp_body).trim())
