@@ -3,6 +3,7 @@
 import { m } from "framer-motion";
 import { Mail, Phone, MessageCircle, Globe, MapPin } from "lucide-react";
 import { WebsiteLink } from "@/components/shared/WebsiteLink";
+import { normalizeExternalUrl, displayUrl } from "@/lib/url";
 import { WhatsAppQR } from "./WhatsAppQR";
 import { Card, CardEyebrow } from "@/components/ui/Card";
 import { IconBox } from "@/components/ui/IconBox";
@@ -106,9 +107,11 @@ export function ContactCard({ lead }: { lead: Lead }) {
     },
     {
       label: "Facebook",
-      value: lead.facebook ? compactUrl(lead.facebook) : null,
+      value: lead.facebook
+        ? compactUrl(displayUrl(lead.facebook) || lead.facebook)
+        : null,
       icon: <FacebookIcon className="h-4 w-4" />,
-      href: lead.facebook || null,
+      href: normalizeExternalUrl(lead.facebook),
     },
     {
       label: "Location",

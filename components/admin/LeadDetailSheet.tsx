@@ -16,6 +16,8 @@ import { Badge, pipelineVariant, verificationVariant } from "@/components/ui/Bad
 import { Skeleton, SkeletonStack } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { WebsiteLink } from "@/components/shared/WebsiteLink";
+import { DigitalReadinessBreakdown } from "@/components/lead/DigitalReadinessBreakdown";
+import { displayUrl, normalizeExternalUrl } from "@/lib/url";
 import { humanize, timeAgo } from "@/lib/utils";
 import type { Lead } from "@/lib/supabase";
 
@@ -105,6 +107,11 @@ export function LeadDetailSheet({
               </Card>
 
               <DetailGrid lead={lead} />
+
+              <Card padding="md">
+                <CardEyebrow>Digital readiness</CardEyebrow>
+                <DigitalReadinessBreakdown lead={lead} sectorBenchmark={null} />
+              </Card>
 
               {lead.conversion_trigger && (
                 <Card padding="md" variant="accent">
@@ -230,7 +237,11 @@ function DetailGrid({ lead }: { lead: FullLead }) {
         ? `https://wa.me/${lead.whatsapp.replace(/[^0-9]/g, "")}`
         : undefined,
     },
-    { label: "Facebook", value: lead.facebook, href: lead.facebook ?? undefined },
+    {
+      label: "Facebook",
+      value: lead.facebook ? displayUrl(lead.facebook) || lead.facebook.trim() : null,
+      href: normalizeExternalUrl(lead.facebook) ?? undefined,
+    },
     {
       label: "Score",
       value:
