@@ -29,6 +29,8 @@ export type Lead = {
   company_name: string | null;
   trading_name: string | null;
   summary: string | null;
+  what_they_do: string | null;
+  digital_presence: string | null;
   sector: string | null;
   primary_city: string | null;
   primary_province: string | null;

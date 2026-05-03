@@ -30,3 +30,21 @@ export function buildScoreBreakdownRows(breakdown: Record<string, number>) {
     max: row.max,
   }));
 }
+
+/** Tailwind background class for a score band — red <30, orange <60, green <85, blue 85+. */
+export function scoreColorBg(value: number, max: number): string {
+  const pct = max ? (value / max) * 100 : 0;
+  if (pct < 30) return "bg-convergeo-red";
+  if (pct < 60) return "bg-convergeo-orange";
+  if (pct < 85) return "bg-convergeo-green";
+  return "bg-convergeo-blue";
+}
+
+/** Hex color for a score band — same thresholds as `scoreColorBg`. */
+export function scoreColorHex(value: number, max: number): string {
+  const pct = max ? (value / max) * 100 : 0;
+  if (pct < 30) return "#B73326"; // convergeo-red
+  if (pct < 60) return "#cd5c34"; // convergeo-orange
+  if (pct < 85) return "#2C9A4F"; // convergeo-green
+  return "#2C5BD0"; // convergeo-blue
+}

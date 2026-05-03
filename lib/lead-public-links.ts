@@ -1,7 +1,8 @@
 /** Server-safe helpers used on the public lead route. */
 
 const DEFAULT_CALENDLY = "https://calendly.com/convergeo/discovery";
-const DEFAULT_PROSPER = "prosper@vergeo.company";
+const DEFAULT_SALES_EMAIL = "info@vergeo.company";
+const DEFAULT_WHATSAPP_DIAL = "260761359005";
 
 export function getCalendlyUrl(): string {
   return (
@@ -9,23 +10,30 @@ export function getCalendlyUrl(): string {
   );
 }
 
-export function getProsperEmail(): string {
+export function getSalesEmail(): string {
   return (
+    process.env.NEXT_PUBLIC_SALES_EMAIL?.trim() ||
     process.env.NEXT_PUBLIC_PROSPER_EMAIL?.trim() ||
-    DEFAULT_PROSPER
+    DEFAULT_SALES_EMAIL
   );
 }
 
-/** Digits-only E.164 local part for WhatsApp deeplinks e.g. 260XXXXXXXXX */
+/** Back-compat alias for callers still using the old name. */
+export function getProsperEmail(): string {
+  return getSalesEmail();
+}
+
+/** Digits-only E.164 local part for WhatsApp + tel: deeplinks e.g. 260761359005 */
 export function getConvergeoWhatsappDial(): string {
   const raw = process.env.NEXT_PUBLIC_CONVERGEO_WHATSAPP || "";
-  return raw.replace(/\D/g, "") || "";
+  const cleaned = raw.replace(/\D/g, "");
+  return cleaned || DEFAULT_WHATSAPP_DIAL;
 }
 
 export function buildProsperReplyMailto(companyDisplayName: string): string {
-  const email = getProsperEmail();
+  const email = getSalesEmail();
   const subject = encodeURIComponent(
-    `Re: Convergeo profile — ${companyDisplayName}`
+    `Following up on Convergeo's outreach to ${companyDisplayName}`
   );
   const body = encodeURIComponent(
     `Hi Prosper,\n\nI'm following up about the Convergeo profile you shared for ${companyDisplayName}.\n\nBest,\n`
@@ -33,11 +41,19 @@ export function buildProsperReplyMailto(companyDisplayName: string): string {
   return `mailto:${email}?subject=${subject}&body=${body}`;
 }
 
-export function buildProsperWaUrl(companyDisplayName: string): string | null {
+export function buildProsperWaUrl(
+  companyDisplayName: string,
+  portalUrl?: string | null
+): string | null {
   const dial = getConvergeoWhatsappDial();
   if (!dial) return null;
+  const portalBit = portalUrl ? ` and just saw the Convergeo lead profile at ${portalUrl}` : "";
   const text = encodeURIComponent(
-    `Hi Prosper — I saw the Convergeo profile you put together for ${companyDisplayName}. Let's talk next steps.`
+    `Hi Prosper, I'm from ${companyDisplayName}${portalBit}. Want to chat about what you can do for us.`
   );
   return `https://wa.me/${dial}?text=${text}`;
+}
+
+export function buildProsperTelHref(): string {
+  return `tel:+${getConvergeoWhatsappDial()}`;
 }

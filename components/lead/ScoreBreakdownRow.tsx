@@ -4,6 +4,7 @@ import * as Collapsible from "@radix-ui/react-collapsible";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { scoreBreakdownDetail } from "@/lib/lead-score-copy";
+import { scoreColorBg } from "@/lib/scoring-breakdown";
 
 export function ScoreBreakdownRow(props: {
   rowKey: string;
@@ -29,7 +30,10 @@ export function ScoreBreakdownRow(props: {
             <div className="text-muted truncate">{label}</div>
             <div className="h-2 bg-line rounded-full overflow-hidden min-w-0">
               <div
-                className="h-full rounded-full bg-convergeo-orange transition-all duration-700"
+                className={cn(
+                  "h-full rounded-full transition-all duration-700",
+                  scoreColorBg(value, max)
+                )}
                 style={{ width: `${pct}%` }}
               />
             </div>

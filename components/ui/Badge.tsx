@@ -12,15 +12,15 @@ const badgeVariants = cva(
         neutral:
           "bg-elevated text-muted border-line",
         success:
-          "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30",
+          "bg-convergeo-green/10 text-convergeo-green border-convergeo-green/30",
         warning:
-          "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",
+          "bg-convergeo-orange/10 text-convergeo-orange border-convergeo-orange/30",
         danger:
-          "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30",
+          "bg-convergeo-red/10 text-convergeo-red border-convergeo-red/30",
         info:
-          "bg-blue-500/10 text-blue-700 dark:text-blue-300 border-blue-500/30",
+          "bg-convergeo-blue/10 text-convergeo-blue border-convergeo-blue/30",
         accent:
-          "bg-convergeo-orange/10 text-convergeo-700 dark:text-convergeo-300 border-convergeo-orange/30",
+          "bg-convergeo-magenta/10 text-convergeo-magenta border-convergeo-magenta/30",
       },
       size: {
         sm: "text-[10px] px-2 py-0.5",
@@ -46,20 +46,24 @@ export function Badge({ className, variant, size, dot, children, ...rest }: Badg
   );
 }
 
-/** Maps a `pipeline_status` value to badge styling. */
+/** Maps a `pipeline_status` value to badge styling — see `convergeo` palette. */
 export function pipelineVariant(status?: string | null): BadgeProps["variant"] {
   switch (status) {
     case "sent":
     case "approved":
-    case "replied":
       return "success";
-    case "awaiting_approval":
-      return "warning";
-    case "skipped":
-    case "invalid":
-      return "danger";
+    case "replied":
+      return "info";
     case "meeting_booked":
       return "accent";
+    case "awaiting_approval":
+    case "manual_pending":
+      return "warning";
+    case "unsubscribed":
+      return "danger";
+    case "skipped":
+    case "invalid":
+      return "neutral";
     default:
       return "neutral";
   }

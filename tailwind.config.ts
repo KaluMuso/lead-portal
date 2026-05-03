@@ -19,7 +19,7 @@ const config: Config = {
         subtle: "rgb(var(--fg-subtle) / <alpha-value>)",
         line: "rgb(var(--border-subtle) / <alpha-value>)",
         strong: "rgb(var(--border-strong) / <alpha-value>)",
-        // Brand expanded
+        // Brand expanded — primary orange + 4 accent droplets from logo
         convergeo: {
           orange: "#cd5c34",
           50: "#fdf5f1",
@@ -32,6 +32,11 @@ const config: Config = {
           700: "#923921",
           800: "#74301f",
           900: "#5e291c",
+          // Logo droplet accents
+          blue: "#2C5BD0",
+          green: "#2C9A4F",
+          magenta: "#B73489",
+          red: "#B73326",
           ink: "#1a1a1a",
           stone: "#f7f7f6",
           line: "#e7e5e4",

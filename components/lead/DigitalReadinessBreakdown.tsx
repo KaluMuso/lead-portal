@@ -5,6 +5,7 @@ import { humanize } from "@/lib/utils";
 import {
   buildScoreBreakdownRows,
   parseScoringBreakdown,
+  scoreColorHex,
 } from "@/lib/scoring-breakdown";
 import type { SectorBenchmarkPresentation } from "@/lib/sector-benchmark";
 import type { Lead } from "@/lib/supabase";
@@ -32,6 +33,7 @@ export function DigitalReadinessBreakdown({
             max={100}
             size={184}
             thickness={14}
+            color={scoreColorHex(score, 100)}
             caption={maturity || "Score"}
             ariaLabel={`Digital readiness score ${score} out of 100${maturity ? `, ${maturity}` : ""}`}
           />

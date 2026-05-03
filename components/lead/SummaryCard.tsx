@@ -8,7 +8,13 @@ import { staggerItem } from "@/lib/motion";
 import type { Lead } from "@/lib/supabase";
 
 export function SummaryCard({ lead }: { lead: Lead }) {
-  if (!lead.summary) return null;
+  const summary = lead.summary?.trim() || null;
+  const whatTheyDo = lead.what_they_do?.trim() || null;
+  const digitalPresence = lead.digital_presence?.trim() || null;
+
+  if (!summary && !whatTheyDo && !digitalPresence) return null;
+
+  const display = lead.trading_name || lead.company_name || "your team";
   const mailto = `mailto:convergeozambia@gmail.com?subject=${encodeURIComponent(
     `Fix my Convergeo profile · ${lead.trading_name || lead.company_name || ""}`
   )}&body=${encodeURIComponent(
@@ -19,7 +25,7 @@ export function SummaryCard({ lead }: { lead: Lead }) {
     <m.section variants={staggerItem}>
       <Card variant="accent" padding="lg">
         <div className="flex items-start justify-between gap-4">
-          <CardEyebrow>What we know</CardEyebrow>
+          <CardEyebrow>What we know about {display}</CardEyebrow>
           <Tooltip.Root>
             <Tooltip.Trigger asChild>
               <a
@@ -42,9 +48,21 @@ export function SummaryCard({ lead }: { lead: Lead }) {
             </Tooltip.Portal>
           </Tooltip.Root>
         </div>
-        <p className="mt-4 leading-relaxed text-[15px] sm:text-base text-ink">
-          {lead.summary}
-        </p>
+        <div className="mt-4 space-y-3 leading-relaxed text-[15px] sm:text-base text-ink">
+          {summary && <p>{summary}</p>}
+          {whatTheyDo && (
+            <p>
+              <span className="text-convergeo-blue font-semibold">What they do — </span>
+              {whatTheyDo}
+            </p>
+          )}
+          {digitalPresence && (
+            <p>
+              <span className="text-convergeo-magenta font-semibold">Digital presence — </span>
+              {digitalPresence}
+            </p>
+          )}
+        </div>
       </Card>
     </m.section>
   );
