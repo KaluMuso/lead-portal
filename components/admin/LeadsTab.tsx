@@ -18,7 +18,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { LeadDetailSheet } from "./LeadDetailSheet";
 import { cn, humanize } from "@/lib/utils";
-import type { AdminLead } from "@/lib/admin-types";
+import { detectLeadSource, type AdminLead, type LeadSource } from "@/lib/admin-types";
 
 const fetcher = async (url: string) => {
   const r = await fetch(url, { credentials: "include" });
@@ -46,12 +46,19 @@ const PIPELINE_OPTIONS = [
   "skipped",
   "unsubscribed",
   "new",
+  "manual_pending",
 ] as const;
+
+const SOURCE_OPTIONS: Array<{ id: LeadSource; label: string }> = [
+  { id: "manual", label: "Manual" },
+  { id: "yellow_pages", label: "Yellow Pages" },
+];
 
 const COL_DEFS: Array<{ id: string; label: string }> = [
   { id: "select", label: "" },
   { id: "id", label: "ID" },
   { id: "company_name", label: "Company" },
+  { id: "source", label: "Source" },
   { id: "sector", label: "Sector" },
   { id: "primary_city", label: "City" },
   { id: "contact_email", label: "Email" },
@@ -77,6 +84,7 @@ export function LeadsTab() {
   const [citySel, setCitySel] = useState<Set<string>>(new Set());
   const [verSel, setVerSel] = useState<Set<string>>(new Set());
   const [prioritySel, setPrioritySel] = useState<Set<string>>(new Set());
+  const [sourceSel, setSourceSel] = useState<Set<LeadSource>>(new Set());
 
   const [sortKey, setSortKey] = useState<SortKey>("id");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -146,6 +154,9 @@ export function LeadsTab() {
         (l) => l.priority != null && prioritySel.has(String(l.priority).trim())
       );
     }
+    if (sourceSel.size > 0) {
+      rows = rows.filter((l) => sourceSel.has(detectLeadSource(l.lead_key)));
+    }
 
     if (filter) {
       const q = filter.toLowerCase();
@@ -184,7 +195,14 @@ export function LeadsTab() {
     citySel,
     verSel,
     prioritySel,
+    sourceSel,
   ]);
+
+  const sourceCounts = useMemo(() => {
+    const counts: Record<LeadSource, number> = { manual: 0, yellow_pages: 0 };
+    for (const l of leads) counts[detectLeadSource(l.lead_key)]++;
+    return counts;
+  }, [leads]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -214,6 +232,16 @@ export function LeadsTab() {
     id: string
   ) {
     setter((prev) => {
+      const n = new Set(prev);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      setPage(0);
+      return n;
+    });
+  }
+
+  function toggleSource(id: LeadSource) {
+    setSourceSel((prev) => {
       const n = new Set(prev);
       if (n.has(id)) n.delete(id);
       else n.add(id);
@@ -395,6 +423,32 @@ export function LeadsTab() {
           </button>
         </div>
 
+        <div className="flex flex-wrap gap-1.5 items-center">
+          <span className="text-[11px] text-muted shrink-0 w-14">Source</span>
+          {SOURCE_OPTIONS.map(({ id, label }) => {
+            const picked = sourceSel.has(id);
+            const narrowed = sourceSel.size > 0;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => toggleSource(id)}
+                className={cn(
+                  "rounded-full text-xs font-medium px-2.5 py-1 border transition-colors",
+                  !narrowed && "bg-elevated text-muted border-line hover:border-strong",
+                  narrowed &&
+                    picked &&
+                    "bg-convergeo-orange text-white border-convergeo-orange",
+                  narrowed && !picked && "opacity-45 border-line bg-surface text-subtle"
+                )}
+              >
+                {label}{" "}
+                <span className="tabular-nums opacity-80">{sourceCounts[id]}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {sectors.length > 0 && (
           <div className="flex flex-wrap gap-1.5 items-start">
             <span className="text-[11px] text-muted shrink-0 mt-1 w-14">Sector</span>
@@ -514,6 +568,7 @@ export function LeadsTab() {
                     onClick={toggleSort}
                   />
                 )}
+                {visible.source && <th className="px-4 py-3 font-medium w-28">Source</th>}
                 {visible.sector && (
                   <ThSort label="Sector" k="sector" sortKey={sortKey} dir={sortDir} onClick={toggleSort} />
                 )}
@@ -564,7 +619,7 @@ export function LeadsTab() {
               {isLoading ? (
                 Array.from({ length: 8 }).map((_, i) => (
                   <tr key={i} className="border-b border-line last:border-b-0">
-                    {Array.from({ length: 12 }).map((_, j) => (
+                    {Array.from({ length: COL_DEFS.length }).map((_, j) => (
                       <td key={j} className="px-4 py-3">
                         <Skeleton className="h-3 w-full" />
                       </td>
@@ -573,7 +628,7 @@ export function LeadsTab() {
                 ))
               ) : pageRows.length === 0 ? (
                 <tr>
-                  <td colSpan={12} className="text-center py-16 text-muted">
+                  <td colSpan={COL_DEFS.length} className="text-center py-16 text-muted">
                     No leads match the current filter.
                   </td>
                 </tr>
@@ -603,6 +658,25 @@ export function LeadsTab() {
                         {l.trading_name && (
                           <div className="text-[11px] text-muted font-normal">{l.trading_name}</div>
                         )}
+                      </td>
+                    )}
+                    {visible.source && (
+                      <td className="px-4 py-3">
+                        {(() => {
+                          const src = detectLeadSource(l.lead_key);
+                          return (
+                            <span
+                              className={cn(
+                                "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium border",
+                                src === "manual"
+                                  ? "border-convergeo-orange/40 bg-convergeo-orange/10 text-convergeo-orange"
+                                  : "border-line bg-elevated text-muted"
+                              )}
+                            >
+                              {src === "manual" ? "Manual" : "Yellow Pages"}
+                            </span>
+                          );
+                        })()}
                       </td>
                     )}
                     {visible.sector && (

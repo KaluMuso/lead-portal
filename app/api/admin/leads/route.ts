@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
       [
         "id",
         "access_token",
+        "lead_key",
         "company_name",
         "trading_name",
         "summary",

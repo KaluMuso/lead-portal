@@ -1,6 +1,7 @@
 export type AdminLead = {
   id: number;
   access_token: string;
+  lead_key?: string | null;
   company_name: string | null;
   trading_name?: string | null;
   summary?: string | null;
@@ -14,6 +15,13 @@ export type AdminLead = {
   priority?: string | null;
   last_enriched_at: string | null;
 };
+
+export type LeadSource = "manual" | "yellow_pages";
+
+export function detectLeadSource(lead_key: string | null | undefined): LeadSource {
+  if (lead_key && lead_key.includes("_manual_")) return "manual";
+  return "yellow_pages";
+}
 
 export type AnalyticsKpis = {
   total: number;

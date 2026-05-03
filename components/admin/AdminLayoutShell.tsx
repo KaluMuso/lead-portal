@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { LogOut } from "lucide-react";
 import { AdminLogin } from "@/components/admin/AdminLogin";
 import { AdminNavbar } from "@/components/admin/AdminNavbar";
+import { AddLeadButton } from "@/components/admin/AddLeadModal";
 import { Button } from "@/components/ui/Button";
 import { ThemeToggle } from "@/components/ui/ThemeToggle";
 import { pageContainer } from "@/lib/motion";
@@ -43,6 +44,7 @@ export function AdminLayoutShell({ children }: { children: ReactNode }) {
       <AdminNavbar
         actions={
           <>
+            <AddLeadButton />
             <ThemeToggle />
             <Button variant="ghost" size="sm" onClick={signOut} aria-label="Sign out">
               <LogOut className="h-3.5 w-3.5 sm:mr-1" />
