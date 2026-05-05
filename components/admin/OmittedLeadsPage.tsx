@@ -15,6 +15,7 @@ import {
   SheetTitle,
   SheetDescription,
 } from "@/components/ui/Sheet";
+import { ResearchFieldButton } from "@/components/admin/ResearchFieldButton";
 import { parseSkipReason, type SkipReasonKind } from "@/lib/skip-reason";
 import { cn, humanize, timeAgo } from "@/lib/utils";
 
@@ -280,7 +281,22 @@ export function OmittedLeadsPage() {
           </SheetHeader>
           <SheetBody className="space-y-4">
             <div>
-              <label className="text-xs font-medium text-muted">Contact email</label>
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-medium text-muted">Contact email</label>
+                {modalId !== null && (
+                  <ResearchFieldButton
+                    leadId={modalId}
+                    field="contact_email"
+                    mode="find"
+                    label="Find one for me"
+                    size="sm"
+                    onSuccess={(r) => {
+                      if (r.value) setEmail(r.value);
+                      mutate();
+                    }}
+                  />
+                )}
+              </div>
               <input
                 type="email"
                 value={email}

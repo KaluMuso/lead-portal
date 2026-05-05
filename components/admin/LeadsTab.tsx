@@ -3,6 +3,7 @@
 import useSWR from "swr";
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ArrowUpDown,
   ChevronLeft,
   ChevronRight,
@@ -52,6 +53,7 @@ const PIPELINE_OPTIONS = [
 const SOURCE_OPTIONS: Array<{ id: LeadSource; label: string }> = [
   { id: "manual", label: "Manual" },
   { id: "yellow_pages", label: "Yellow Pages" },
+  { id: "smartsaver", label: "Smartsaver" },
 ];
 
 const COL_DEFS: Array<{ id: string; label: string }> = [
@@ -85,6 +87,7 @@ export function LeadsTab() {
   const [verSel, setVerSel] = useState<Set<string>>(new Set());
   const [prioritySel, setPrioritySel] = useState<Set<string>>(new Set());
   const [sourceSel, setSourceSel] = useState<Set<LeadSource>>(new Set());
+  const [bouncedOnly, setBouncedOnly] = useState(false);
 
   const [sortKey, setSortKey] = useState<SortKey>("id");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -155,7 +158,14 @@ export function LeadsTab() {
       );
     }
     if (sourceSel.size > 0) {
-      rows = rows.filter((l) => sourceSel.has(detectLeadSource(l.lead_key)));
+      rows = rows.filter((l) => sourceSel.has(detectLeadSource(l.lead_source, l.lead_key)));
+    }
+    if (bouncedOnly) {
+      rows = rows.filter(
+        (l) =>
+          (l.email_verification_status || "").toLowerCase() === "invalid" &&
+          !l.contact_email
+      );
     }
 
     if (filter) {
@@ -196,11 +206,26 @@ export function LeadsTab() {
     verSel,
     prioritySel,
     sourceSel,
+    bouncedOnly,
   ]);
 
+  const bouncedCount = useMemo(
+    () =>
+      leads.filter(
+        (l) =>
+          (l.email_verification_status || "").toLowerCase() === "invalid" &&
+          !l.contact_email
+      ).length,
+    [leads]
+  );
+
   const sourceCounts = useMemo(() => {
-    const counts: Record<LeadSource, number> = { manual: 0, yellow_pages: 0 };
-    for (const l of leads) counts[detectLeadSource(l.lead_key)]++;
+    const counts: Record<LeadSource, number> = {
+      manual: 0,
+      yellow_pages: 0,
+      smartsaver: 0,
+    };
+    for (const l of leads) counts[detectLeadSource(l.lead_source, l.lead_key)]++;
     return counts;
   }, [leads]);
 
@@ -435,7 +460,10 @@ export function LeadsTab() {
                 onClick={() => toggleSource(id)}
                 className={cn(
                   "rounded-full text-xs font-medium px-2.5 py-1 border transition-colors",
-                  !narrowed && "bg-elevated text-muted border-line hover:border-strong",
+                  !narrowed &&
+                    (id === "smartsaver"
+                      ? "bg-convergeo-orange/15 text-convergeo-orange border-convergeo-orange/30 hover:border-convergeo-orange/60"
+                      : "bg-elevated text-muted border-line hover:border-strong"),
                   narrowed &&
                     picked &&
                     "bg-convergeo-orange text-white border-convergeo-orange",
@@ -512,6 +540,24 @@ export function LeadsTab() {
               {humanize(v)}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => {
+              setBouncedOnly((v) => !v);
+              setPage(0);
+            }}
+            title="Invalid email verification AND no email on file — needs replacement"
+            className={cn(
+              "rounded-full px-2 py-0.5 text-[11px] border inline-flex items-center gap-1",
+              bouncedOnly
+                ? "border-convergeo-red bg-convergeo-red/10 text-convergeo-red"
+                : "border-line bg-elevated text-muted hover:text-convergeo-red"
+            )}
+          >
+            <AlertTriangle className="h-3 w-3" />
+            Bounced{" "}
+            <span className="tabular-nums opacity-80">{bouncedCount}</span>
+          </button>
         </div>
 
         {priorityOpts.length > 0 && (
@@ -663,17 +709,23 @@ export function LeadsTab() {
                     {visible.source && (
                       <td className="px-4 py-3">
                         {(() => {
-                          const src = detectLeadSource(l.lead_key);
+                          const src = detectLeadSource(l.lead_source, l.lead_key);
                           return (
                             <span
                               className={cn(
                                 "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium border",
                                 src === "manual"
                                   ? "border-convergeo-orange/40 bg-convergeo-orange/10 text-convergeo-orange"
+                                  : src === "smartsaver"
+                                    ? "border-convergeo-orange/40 bg-convergeo-orange/15 text-convergeo-orange"
                                   : "border-line bg-elevated text-muted"
                               )}
                             >
-                              {src === "manual" ? "Manual" : "Yellow Pages"}
+                              {src === "manual"
+                                ? "Manual"
+                                : src === "smartsaver"
+                                  ? "Smartsaver"
+                                  : "Yellow Pages"}
                             </span>
                           );
                         })()}

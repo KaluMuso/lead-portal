@@ -17,6 +17,10 @@ import { Skeleton, SkeletonStack } from "@/components/ui/Skeleton";
 import { Button } from "@/components/ui/Button";
 import { WebsiteLink } from "@/components/shared/WebsiteLink";
 import { DigitalReadinessBreakdown } from "@/components/lead/DigitalReadinessBreakdown";
+import {
+  ResearchFieldButton,
+  type ResearchableField,
+} from "@/components/admin/ResearchFieldButton";
 import { displayUrl, normalizeExternalUrl } from "@/lib/url";
 import { humanize, timeAgo } from "@/lib/utils";
 import type { Lead } from "@/lib/supabase";
@@ -43,7 +47,7 @@ export function LeadDetailSheet({
   open: boolean;
   onClose: () => void;
 }) {
-  const { data, isLoading } = useSWR<{ lead: FullLead }>(
+  const { data, isLoading, mutate } = useSWR<{ lead: FullLead }>(
     leadId !== null ? `/api/admin/leads/${leadId}` : null,
     fetcher,
     { revalidateOnFocus: false }
@@ -106,7 +110,7 @@ export function LeadDetailSheet({
                 </p>
               </Card>
 
-              <DetailGrid lead={lead} />
+              <DetailGrid lead={lead} onResearched={() => mutate()} />
 
               <Card padding="md">
                 <CardEyebrow>Digital readiness</CardEyebrow>
@@ -216,19 +220,38 @@ function PublicLinkBlock({
   );
 }
 
-function DetailGrid({ lead }: { lead: FullLead }) {
-  const detailFields: Array<{ label: string; value: string | null; href?: string }> = [
+type DetailFieldDef = {
+  label: string;
+  value: string | null;
+  href?: string;
+  research?: ResearchableField;
+  invalid?: boolean;
+};
+
+function DetailGrid({
+  lead,
+  onResearched,
+}: {
+  lead: FullLead;
+  onResearched?: () => void;
+}) {
+  const emailInvalid = lead.email_verification_status === "invalid";
+
+  const detailFields: DetailFieldDef[] = [
     { label: "Company name", value: lead.company_name },
     { label: "Trading name", value: lead.trading_name },
     {
       label: "Email",
       value: lead.contact_email,
       href: lead.contact_email ? `mailto:${lead.contact_email}` : undefined,
+      research: "contact_email",
+      invalid: emailInvalid,
     },
     {
       label: "Phone",
       value: lead.phone,
       href: lead.phone ? `tel:${lead.phone.replace(/\s+/g, "")}` : undefined,
+      research: "phone",
     },
     {
       label: "WhatsApp",
@@ -236,11 +259,13 @@ function DetailGrid({ lead }: { lead: FullLead }) {
       href: lead.whatsapp
         ? `https://wa.me/${lead.whatsapp.replace(/[^0-9]/g, "")}`
         : undefined,
+      research: "whatsapp",
     },
     {
       label: "Facebook",
       value: lead.facebook ? displayUrl(lead.facebook) || lead.facebook.trim() : null,
       href: normalizeExternalUrl(lead.facebook) ?? undefined,
+      research: "facebook",
     },
     {
       label: "Score",
@@ -255,40 +280,99 @@ function DetailGrid({ lead }: { lead: FullLead }) {
       <CardEyebrow>Details</CardEyebrow>
       <dl className="mt-2 grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 text-sm">
         {detailFields.slice(0, 5).map((f) => (
-          <DetailField key={f.label} field={f} />
+          <DetailField
+            key={f.label}
+            field={f}
+            leadId={lead.id}
+            onResearched={onResearched}
+          />
         ))}
         <div key="website" className="min-w-0">
           <dt className="text-[10px] uppercase tracking-[0.16em] text-muted font-medium">Website</dt>
           <dd className="mt-0.5 break-all text-ink">
-            <WebsiteLink website={lead.website} className="break-all" />
+            {lead.website ? (
+              <WebsiteLink website={lead.website} className="break-all" />
+            ) : (
+              <span className="inline-flex items-center gap-2 flex-wrap">
+                <span className="text-subtle italic">Not on file</span>
+                <ResearchFieldButton
+                  leadId={lead.id}
+                  field="website"
+                  mode="find"
+                  onSuccess={onResearched}
+                />
+              </span>
+            )}
           </dd>
         </div>
         {detailFields.slice(5).map((f) => (
-          <DetailField key={f.label} field={f} />
+          <DetailField
+            key={f.label}
+            field={f}
+            leadId={lead.id}
+            onResearched={onResearched}
+          />
         ))}
       </dl>
     </Card>
   );
 }
 
-function DetailField({ field: f }: { field: { label: string; value: string | null; href?: string } }) {
+function DetailField({
+  field: f,
+  leadId,
+  onResearched,
+}: {
+  field: DetailFieldDef;
+  leadId: number;
+  onResearched?: () => void;
+}) {
+  const showFind = !f.value && !!f.research;
+  const showReplace = !!f.value && !!f.research && !!f.invalid;
+
   return (
     <div className="min-w-0">
       <dt className="text-[10px] uppercase tracking-[0.16em] text-muted font-medium">{f.label}</dt>
       <dd className="mt-0.5 break-all text-ink">
         {f.value ? (
-          f.href ? (
-            <a
-              href={f.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hover:text-convergeo-orange transition-colors"
-            >
-              {f.value}
-            </a>
-          ) : (
-            f.value
-          )
+          <span className="inline-flex items-center gap-2 flex-wrap">
+            {f.href ? (
+              <a
+                href={f.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={
+                  showReplace
+                    ? "line-through text-subtle"
+                    : "hover:text-convergeo-orange transition-colors"
+                }
+              >
+                {f.value}
+              </a>
+            ) : (
+              <span className={showReplace ? "line-through text-subtle" : undefined}>
+                {f.value}
+              </span>
+            )}
+            {showReplace && f.research && (
+              <ResearchFieldButton
+                leadId={leadId}
+                field={f.research}
+                mode="replace"
+                onSuccess={onResearched}
+              />
+            )}
+          </span>
+        ) : showFind && f.research ? (
+          <span className="inline-flex items-center gap-2 flex-wrap">
+            <span className="text-subtle italic">Not on file</span>
+            <ResearchFieldButton
+              leadId={leadId}
+              field={f.research}
+              mode="find"
+              onSuccess={onResearched}
+            />
+          </span>
         ) : (
           <span className="text-subtle italic">—</span>
         )}

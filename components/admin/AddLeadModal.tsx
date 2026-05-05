@@ -74,7 +74,6 @@ export function AddLeadModal({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<{ id: number } | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
-
   const update = <K extends keyof FormState>(k: K, v: FormState[K]) =>
     setForm((prev) => ({ ...prev, [k]: v }));
 
@@ -126,7 +125,7 @@ export function AddLeadModal({
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.96, opacity: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="bg-canvas border border-line rounded-2xl shadow-elevated max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col"
+            className="bg-canvas border border-line rounded-2xl shadow-elevated max-w-2xl w-full min-h-[80vh] max-h-[95vh] overflow-hidden flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="bg-surface/60 backdrop-blur border-b border-line px-6 py-4 flex items-center justify-between shrink-0">
@@ -166,44 +165,44 @@ export function AddLeadModal({
                 </div>
               </div>
             ) : (
-              <div className="overflow-y-auto p-6 space-y-4">
-                <div>
-                  <label className={labelCls}>Company name *</label>
-                  <input
-                    value={form.company_name}
-                    onChange={(e) => update("company_name", e.target.value)}
-                    placeholder="e.g. Sunset Logistics Ltd"
-                    className={inputCls}
-                  />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className={labelCls}>Trading name</label>
+              <div className="flex flex-col flex-1 min-h-0">
+                <div className="flex-1 overflow-y-auto px-6 pt-4 pb-2 space-y-4">
+                  <div className="sticky top-0 z-30 -mx-6 px-6 pt-0 pb-3 bg-canvas/95 backdrop-blur-sm border-b border-line shadow-[0_8px_16px_-8px_rgba(0,0,0,0.12)]">
+                    <label className={labelCls}>Company name *</label>
                     <input
-                      value={form.trading_name}
-                      onChange={(e) => update("trading_name", e.target.value)}
-                      placeholder="optional"
+                      value={form.company_name}
+                      onChange={(e) => update("company_name", e.target.value)}
+                      placeholder="e.g. Sunset Logistics Ltd"
                       className={inputCls}
                     />
                   </div>
-                  <div>
-                    <label className={labelCls}>Sector</label>
-                    <select
-                      value={form.sector}
-                      onChange={(e) => update("sector", e.target.value)}
-                      className={inputCls}
-                    >
-                      {SECTORS.map((s) => (
-                        <option key={s} value={s}>
-                          {s.replace(/_/g, " ")}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className={labelCls}>Trading name</label>
+                      <input
+                        value={form.trading_name}
+                        onChange={(e) => update("trading_name", e.target.value)}
+                        placeholder="optional"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div>
+                      <label className={labelCls}>Sector</label>
+                      <select
+                        value={form.sector}
+                        onChange={(e) => update("sector", e.target.value)}
+                        className={inputCls}
+                      >
+                        {SECTORS.map((s) => (
+                          <option key={s} value={s}>
+                            {s.replace(/_/g, " ")}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
                   <div>
                     <label className={labelCls}>Email</label>
                     <input
@@ -214,6 +213,7 @@ export function AddLeadModal({
                       className={inputCls}
                     />
                   </div>
+
                   <div>
                     <label className={labelCls}>Phone</label>
                     <input
@@ -223,7 +223,6 @@ export function AddLeadModal({
                       className={inputCls}
                     />
                   </div>
-                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
@@ -293,8 +292,9 @@ export function AddLeadModal({
                     {error}
                   </div>
                 )}
+                </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-line -mx-6 px-6 -mb-6 pb-6 sticky bottom-0 bg-canvas">
+                <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-line bg-canvas">
                   <Button variant="ghost" size="sm" onClick={close} disabled={submitting}>
                     Cancel
                   </Button>

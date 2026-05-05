@@ -1,6 +1,7 @@
 export type AdminLead = {
   id: number;
   access_token: string;
+  lead_source?: LeadSource | null;
   lead_key?: string | null;
   company_name: string | null;
   trading_name?: string | null;
@@ -16,9 +17,16 @@ export type AdminLead = {
   last_enriched_at: string | null;
 };
 
-export type LeadSource = "manual" | "yellow_pages";
+export type LeadSource = "manual" | "yellow_pages" | "smartsaver";
 
-export function detectLeadSource(lead_key: string | null | undefined): LeadSource {
+export function detectLeadSource(
+  lead_source: string | null | undefined,
+  lead_key: string | null | undefined
+): LeadSource {
+  if (lead_source === "manual" || lead_source === "yellow_pages" || lead_source === "smartsaver") {
+    return lead_source;
+  }
+  if (lead_key?.startsWith("smartsaver_")) return "smartsaver";
   if (lead_key && lead_key.includes("_manual_")) return "manual";
   return "yellow_pages";
 }
