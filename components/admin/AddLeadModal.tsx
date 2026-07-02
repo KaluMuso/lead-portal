@@ -125,15 +125,22 @@ export function AddLeadModal({
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.96, opacity: 0 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="bg-canvas border border-line rounded-2xl shadow-elevated max-w-2xl w-full min-h-[80vh] max-h-[95vh] overflow-hidden flex flex-col"
+            className="bg-canvas border border-line rounded-2xl shadow-elevated w-full min-w-0 max-w-3xl max-h-[85vh] flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="bg-surface/60 backdrop-blur border-b border-line px-6 py-4 flex items-center justify-between shrink-0">
-              <div>
+            <div className="sticky top-0 z-10 bg-surface/95 backdrop-blur border-b border-line px-6 py-3 flex items-center justify-between shrink-0">
+              <div className="min-w-0">
                 <h2 className="text-lg font-semibold text-ink">Add lead manually</h2>
-                <p className="text-xs text-muted mt-0.5">
-                  Runs through the same enrichment pipeline as a Yellow Pages lead.
-                </p>
+                {form.company_name.trim() ? (
+                  <p className="text-xs text-muted mt-0.5 truncate">
+                    {form.company_name.trim()}
+                    {form.contact_email.trim() ? ` · ${form.contact_email.trim()}` : ""}
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted mt-0.5">
+                    Runs through the same enrichment pipeline as a Yellow Pages lead.
+                  </p>
+                )}
               </div>
               <button
                 type="button"
@@ -146,7 +153,7 @@ export function AddLeadModal({
             </div>
 
             {success ? (
-              <div className="p-10 text-center">
+              <div className="p-10 text-center overflow-y-auto min-h-0">
                 <div className="text-4xl mb-3">🎯</div>
                 <h3 className="text-lg font-semibold text-ink mb-2">
                   Lead #{success.id} queued
@@ -165,29 +172,68 @@ export function AddLeadModal({
                 </div>
               </div>
             ) : (
-              <div className="flex flex-col flex-1 min-h-0">
-                <div className="flex-1 overflow-y-auto px-6 pt-4 pb-2 space-y-4">
-                  <div className="sticky top-0 z-30 -mx-6 px-6 pt-0 pb-3 bg-canvas/95 backdrop-blur-sm border-b border-line shadow-[0_8px_16px_-8px_rgba(0,0,0,0.12)]">
-                    <label className={labelCls}>Company name *</label>
-                    <input
-                      value={form.company_name}
-                      onChange={(e) => update("company_name", e.target.value)}
-                      placeholder="e.g. Sunset Logistics Ltd"
-                      className={inputCls}
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className={labelCls}>Trading name</label>
+              <>
+                <div className="px-6 pt-4 pb-2 overflow-y-auto min-h-0">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="min-w-0">
+                      <label className={labelCls}>Company name *</label>
                       <input
-                        value={form.trading_name}
-                        onChange={(e) => update("trading_name", e.target.value)}
-                        placeholder="optional"
+                        value={form.company_name}
+                        onChange={(e) => update("company_name", e.target.value)}
+                        placeholder="e.g. Sunset Logistics Ltd"
                         className={inputCls}
                       />
                     </div>
-                    <div>
+                    <div className="min-w-0">
+                      <label className={labelCls}>Trading name (optional)</label>
+                      <input
+                        value={form.trading_name}
+                        onChange={(e) => update("trading_name", e.target.value)}
+                        placeholder="e.g. BLC, BUK Trucks"
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label className={labelCls}>Email</label>
+                      <input
+                        type="email"
+                        value={form.contact_email}
+                        onChange={(e) => update("contact_email", e.target.value)}
+                        placeholder="info@company.zm"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <label className={labelCls}>Phone</label>
+                      <input
+                        value={form.phone}
+                        onChange={(e) => update("phone", e.target.value)}
+                        placeholder="+260977000000"
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div className="min-w-0">
+                      <label className={labelCls}>WhatsApp</label>
+                      <input
+                        value={form.whatsapp}
+                        onChange={(e) => update("whatsapp", e.target.value)}
+                        placeholder="+260977000000"
+                        className={inputCls}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <label className={labelCls}>Website</label>
+                      <input
+                        value={form.website}
+                        onChange={(e) => update("website", e.target.value)}
+                        placeholder="https://company.zm"
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div className="min-w-0">
                       <label className={labelCls}>Sector</label>
                       <select
                         value={form.sector}
@@ -201,97 +247,53 @@ export function AddLeadModal({
                         ))}
                       </select>
                     </div>
+                    <div className="min-w-0">
+                      <label className={labelCls}>City</label>
+                      <input
+                        value={form.primary_city}
+                        onChange={(e) => update("primary_city", e.target.value)}
+                        placeholder="Lusaka"
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div className="min-w-0 md:col-span-2">
+                      <label className={labelCls}>Facebook</label>
+                      <input
+                        value={form.facebook}
+                        onChange={(e) => update("facebook", e.target.value)}
+                        placeholder="https://facebook.com/..."
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div className="min-w-0 md:col-span-2">
+                      <label className={labelCls}>Address</label>
+                      <input
+                        value={form.address}
+                        onChange={(e) => update("address", e.target.value)}
+                        placeholder="Plot 123, Independence Ave, Lusaka"
+                        className={inputCls}
+                      />
+                    </div>
+
+                    <div className="min-w-0 md:col-span-2">
+                      <label className={labelCls}>Notes</label>
+                      <textarea
+                        value={form.notes}
+                        onChange={(e) => update("notes", e.target.value)}
+                        placeholder="Where did you meet this lead? Any context the agent should know…"
+                        rows={3}
+                        className={inputCls}
+                      />
+                    </div>
                   </div>
 
-                  <div>
-                    <label className={labelCls}>Email</label>
-                    <input
-                      type="email"
-                      value={form.contact_email}
-                      onChange={(e) => update("contact_email", e.target.value)}
-                      placeholder="info@company.zm"
-                      className={inputCls}
-                    />
-                  </div>
-
-                  <div>
-                    <label className={labelCls}>Phone</label>
-                    <input
-                      value={form.phone}
-                      onChange={(e) => update("phone", e.target.value)}
-                      placeholder="+260977000000"
-                      className={inputCls}
-                    />
-                  </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className={labelCls}>WhatsApp</label>
-                    <input
-                      value={form.whatsapp}
-                      onChange={(e) => update("whatsapp", e.target.value)}
-                      placeholder="+260977000000"
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>Website</label>
-                    <input
-                      value={form.website}
-                      onChange={(e) => update("website", e.target.value)}
-                      placeholder="https://company.zm"
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className={labelCls}>Facebook</label>
-                    <input
-                      value={form.facebook}
-                      onChange={(e) => update("facebook", e.target.value)}
-                      placeholder="https://facebook.com/..."
-                      className={inputCls}
-                    />
-                  </div>
-                  <div>
-                    <label className={labelCls}>City</label>
-                    <input
-                      value={form.primary_city}
-                      onChange={(e) => update("primary_city", e.target.value)}
-                      placeholder="Lusaka"
-                      className={inputCls}
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className={labelCls}>Address</label>
-                  <input
-                    value={form.address}
-                    onChange={(e) => update("address", e.target.value)}
-                    placeholder="Plot 123, Independence Ave, Lusaka"
-                    className={inputCls}
-                  />
-                </div>
-
-                <div>
-                  <label className={labelCls}>Notes</label>
-                  <textarea
-                    value={form.notes}
-                    onChange={(e) => update("notes", e.target.value)}
-                    placeholder="Where did you meet this lead? Any context the agent should know…"
-                    rows={3}
-                    className={inputCls}
-                  />
-                </div>
-
-                {error && (
-                  <div className="bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-400 px-3 py-2 rounded-md text-sm">
-                    {error}
-                  </div>
-                )}
+                  {error && (
+                    <div className="mt-4 bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-400 px-3 py-2 rounded-md text-sm">
+                      {error}
+                    </div>
+                  )}
                 </div>
 
                 <div className="shrink-0 flex justify-end gap-2 px-6 py-4 border-t border-line bg-canvas">
@@ -308,7 +310,7 @@ export function AddLeadModal({
                     {submitting ? "Queuing…" : "Add lead"}
                   </Button>
                 </div>
-              </div>
+              </>
             )}
           </m.div>
         </m.div>

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
+import useSWR from "swr";
 import {
   LayoutDashboard,
   Users,
@@ -15,14 +16,23 @@ import {
   Database,
   DollarSign,
   Menu,
+  Inbox,
 } from "lucide-react";
 import { Sheet, SheetBody, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/Sheet";
 import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/utils";
 
-const NAV = [
+type NavItem = {
+  href: string;
+  label: string;
+  icon: typeof LayoutDashboard;
+  badgeKey?: "non-replies";
+};
+
+const NAV: NavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/leads", label: "Leads", icon: Users },
+  { href: "/admin/non-replies", label: "Non-Replies", icon: Inbox, badgeKey: "non-replies" },
   { href: "/admin/omitted", label: "Omitted", icon: ArrowRightToLine },
   { href: "/admin/socials", label: "Socials", icon: Share2 },
   { href: "/admin/sectors", label: "Sectors", icon: Building2 },
@@ -33,19 +43,35 @@ const NAV = [
   { href: "/admin/costs", label: "Costs", icon: DollarSign },
 ];
 
+const fetcher = async (url: string) => {
+  const r = await fetch(url, { credentials: "include" });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+};
+
+function useNonRepliesCount(): number | null {
+  const { data } = useSWR<{ count: number }>("/api/admin/non-replies", fetcher, {
+    revalidateOnFocus: false,
+    refreshInterval: 30_000,
+  });
+  return typeof data?.count === "number" ? data.count : null;
+}
+
 function NavLinks({
   onNavigate,
-  className,
 }: {
   onNavigate?: () => void;
   className?: string;
 }) {
   const pathname = usePathname();
+  const nonRepliesCount = useNonRepliesCount();
   return (
     <>
-      {NAV.map(({ href, label, icon: Icon }) => {
+      {NAV.map(({ href, label, icon: Icon, badgeKey }) => {
         const active =
           pathname === href || (href !== "/admin" && pathname.startsWith(href));
+        const badgeCount =
+          badgeKey === "non-replies" ? nonRepliesCount ?? 0 : 0;
         return (
           <Link
             key={href}
@@ -60,6 +86,19 @@ function NavLinks({
           >
             <Icon className="h-4 w-4 shrink-0" />
             {label}
+            {badgeKey && badgeCount > 0 && (
+              <span
+                className={cn(
+                  "ml-1 inline-flex items-center justify-center min-w-[1.25rem] h-5 px-1.5 rounded-full text-[10px] font-semibold tabular-nums",
+                  active
+                    ? "bg-convergeo-orange text-white"
+                    : "bg-convergeo-red/15 text-convergeo-red"
+                )}
+                aria-label={`${badgeCount} stuck leads`}
+              >
+                {badgeCount > 99 ? "99+" : badgeCount}
+              </span>
+            )}
           </Link>
         );
       })}

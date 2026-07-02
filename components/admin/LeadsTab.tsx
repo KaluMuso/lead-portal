@@ -1,7 +1,8 @@
 "use client";
 
 import useSWR from "swr";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   AlertTriangle,
   ArrowUpDown,
@@ -48,13 +49,20 @@ const PIPELINE_OPTIONS = [
   "unsubscribed",
   "new",
   "manual_pending",
+  "pending_recheck",
 ] as const;
 
-const SOURCE_OPTIONS: Array<{ id: LeadSource; label: string }> = [
-  { id: "manual", label: "Manual" },
-  { id: "yellow_pages", label: "Yellow Pages" },
-  { id: "smartsaver", label: "Smartsaver" },
-];
+const SOURCE_LABELS: Record<LeadSource, string> = {
+  manual: "Manual",
+  yellow_pages: "Yellow Pages",
+  smartsaver: "Smartsaver",
+};
+
+const SOURCE_IDS: LeadSource[] = ["manual", "yellow_pages", "smartsaver"];
+
+function isLeadSource(v: string): v is LeadSource {
+  return SOURCE_IDS.includes(v as LeadSource);
+}
 
 const COL_DEFS: Array<{ id: string; label: string }> = [
   { id: "select", label: "" },
@@ -80,14 +88,37 @@ export function LeadsTab() {
     { revalidateOnFocus: false }
   );
 
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
   const [filter, setFilter] = useState("");
   const [pipelineSel, setPipelineSel] = useState<Set<string>>(new Set());
   const [sectorSel, setSectorSel] = useState<Set<string>>(new Set());
   const [citySel, setCitySel] = useState<Set<string>>(new Set());
   const [verSel, setVerSel] = useState<Set<string>>(new Set());
   const [prioritySel, setPrioritySel] = useState<Set<string>>(new Set());
-  const [sourceSel, setSourceSel] = useState<Set<LeadSource>>(new Set());
+  const [sourceSel, setSourceSel] = useState<Set<LeadSource>>(() => {
+    const fromUrl = (searchParams?.get("source") || "")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(isLeadSource);
+    return new Set<LeadSource>(fromUrl);
+  });
   const [bouncedOnly, setBouncedOnly] = useState(false);
+
+  // Persist source filter in URL so reloads/shareable links work
+  useEffect(() => {
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    if (sourceSel.size === 0) {
+      params.delete("source");
+    } else {
+      params.set("source", [...sourceSel].join(","));
+    }
+    const qs = params.toString();
+    router.replace(qs ? `?${qs}` : "?", { scroll: false });
+    // Only react to selection changes — URL may also be touched by other concerns
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sourceSel]);
 
   const [sortKey, setSortKey] = useState<SortKey>("id");
   const [sortDir, setSortDir] = useState<SortDir>("desc");
@@ -228,6 +259,10 @@ export function LeadsTab() {
     for (const l of leads) counts[detectLeadSource(l.lead_source, l.lead_key)]++;
     return counts;
   }, [leads]);
+
+  const sourceOptionsSorted = useMemo<LeadSource[]>(() => {
+    return [...SOURCE_IDS].sort((a, b) => sourceCounts[b] - sourceCounts[a]);
+  }, [sourceCounts]);
 
   const pageCount = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const safePage = Math.min(page, pageCount - 1);
@@ -450,9 +485,10 @@ export function LeadsTab() {
 
         <div className="flex flex-wrap gap-1.5 items-center">
           <span className="text-[11px] text-muted shrink-0 w-14">Source</span>
-          {SOURCE_OPTIONS.map(({ id, label }) => {
+          {sourceOptionsSorted.map((id) => {
             const picked = sourceSel.has(id);
             const narrowed = sourceSel.size > 0;
+            const label = SOURCE_LABELS[id];
             return (
               <button
                 key={id}
@@ -471,10 +507,22 @@ export function LeadsTab() {
                 )}
               >
                 {label}{" "}
-                <span className="tabular-nums opacity-80">{sourceCounts[id]}</span>
+                <span className="tabular-nums opacity-80">({sourceCounts[id]})</span>
               </button>
             );
           })}
+          {sourceSel.size > 0 && (
+            <button
+              type="button"
+              className="text-xs text-convergeo-orange underline px-2"
+              onClick={() => {
+                setSourceSel(new Set());
+                setPage(0);
+              }}
+            >
+              Clear source filter
+            </button>
+          )}
         </div>
 
         {sectors.length > 0 && (
