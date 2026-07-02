@@ -2,7 +2,7 @@
 
 import useSWR from "swr";
 import { useState } from "react";
-import { Check, Copy, ExternalLink, Mail, MessageCircle } from "lucide-react";
+import { Check, Copy, ExternalLink, Mail, MessageCircle, Pencil } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -42,10 +42,12 @@ export function LeadDetailSheet({
   leadId,
   open,
   onClose,
+  onEdit,
 }: {
   leadId: number | null;
   open: boolean;
   onClose: () => void;
+  onEdit?: (id: number) => void;
 }) {
   const { data, isLoading, mutate } = useSWR<{ lead: FullLead }>(
     leadId !== null ? `/api/admin/leads/${leadId}` : null,
@@ -79,13 +81,24 @@ export function LeadDetailSheet({
                       .join(" · ")}
                   </SheetDescription>
                 </div>
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={pipelineVariant(lead.pipeline_status)} dot>
                     {humanize(lead.pipeline_status || "—")}
                   </Badge>
                   <Badge variant={verificationVariant(lead.email_verification_status)}>
                     {humanize(lead.email_verification_status || "—")}
                   </Badge>
+                  {onEdit && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => onEdit(lead.id)}
+                      aria-label="Edit lead"
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Edit
+                    </Button>
+                  )}
                 </div>
               </div>
             </>
