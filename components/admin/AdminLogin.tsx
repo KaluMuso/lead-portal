@@ -25,6 +25,8 @@ export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
       if (resp.ok) {
         sessionStorage.setItem("convergeo_admin", "ok");
         onSuccess();
+      } else if (resp.status === 429) {
+        setError("Too many attempts — locked out. Try again in a few minutes.");
       } else {
         setError("Wrong password.");
       }
@@ -78,7 +80,7 @@ export function AdminLogin({ onSuccess }: { onSuccess: () => void }) {
           </Button>
         </form>
         <p className="mt-6 text-xs text-muted text-center">
-          Sessions expire after 8 hours. Rotate the admin password to invalidate them.
+          Sessions expire after 8 hours. Rotate the session secret to invalidate them.
         </p>
       </Card>
     </main>

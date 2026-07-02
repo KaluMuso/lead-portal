@@ -36,6 +36,8 @@ Then open `http://localhost:3000/admin` to test the admin view, or paste a real 
 
 See `.env.example`. The required ones are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_KEY`, and `ADMIN_PASSWORD`. Optional ones (`COST_PER_LEAD_*`, `LIE_BACKLOG_*`) drive the Cost tab projections.
 
+`ADMIN_SESSION_SECRET` (recommended) is the HMAC key for admin session tokens. It falls back to `ADMIN_PASSWORD` if unset, but set a separate long random value in production (e.g. `openssl rand -hex 32`). Rotate it to invalidate all admin sessions.
+
 ## Tech stack
 
 - **Next.js 15** (App Router, React 19, server components for data, client components for interaction)
@@ -87,7 +89,7 @@ https://leads.vergeo.company/lead/<access_token>
 ## Security model
 
 - `/lead/[token]` reads via the **service_role key** server-side; the URL itself is the only auth.
-- `/admin` is gated by SHA-256(password) cookie; rotate `ADMIN_PASSWORD` to invalidate sessions.
+- `/admin` login checks the password in constant time and is rate-limited (5 failed attempts per 15 min per IP → 15 min lockout; in-memory, per instance). On success it sets an HttpOnly cookie holding an HMAC-SHA256-signed token (`v1.<issuedAt>.<signature>`) keyed by `ADMIN_SESSION_SECRET`. Every `/api/admin/*` route verifies the signature and an 8-hour expiry via `verifyAdmin()` in `lib/admin-auth.ts`. Rotate `ADMIN_SESSION_SECRET` to invalidate sessions.
 - Tokens are UUIDs (~10^36 entropy), unguessable.
 - Service-role key never reaches the browser — only used in `app/api/*` route handlers.
 
@@ -98,8 +100,9 @@ This app reads `public.company_cold_leads`. It never writes — all writes happe
 ## Quality checks
 
 ```bash
-npm run lint     # ESLint flat config (clean)
-npm run build    # Type-check + production build (clean)
+npm run typecheck  # tsc --noEmit
+npm run lint       # ESLint flat config (clean)
+npm run build      # Production build (clean)
 ```
 
-Both pass with zero warnings on every commit.
+All pass with zero warnings on every commit. CI (GitHub Actions, `.github/workflows/ci.yml`) runs typecheck → lint → build on every push to `main` and on PRs.
