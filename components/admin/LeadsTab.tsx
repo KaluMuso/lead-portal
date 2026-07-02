@@ -11,6 +11,7 @@ import {
   Columns3,
   Download,
   ExternalLink,
+  Pencil,
   RotateCw,
   Search,
 } from "lucide-react";
@@ -19,6 +20,7 @@ import { Badge, pipelineVariant, verificationVariant } from "@/components/ui/Bad
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { LeadDetailSheet } from "./LeadDetailSheet";
+import { EditLeadModal } from "./EditLeadModal";
 import { cn, humanize } from "@/lib/utils";
 import { detectLeadSource, type AdminLead, type LeadSource } from "@/lib/admin-types";
 
@@ -124,6 +126,7 @@ export function LeadsTab() {
   const [sortDir, setSortDir] = useState<SortDir>("desc");
   const [page, setPage] = useState(0);
   const [openLeadId, setOpenLeadId] = useState<number | null>(null);
+  const [editLeadId, setEditLeadId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [showCols, setShowCols] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>(() => {
@@ -829,15 +832,29 @@ export function LeadsTab() {
                     )}
                     {visible.link && (
                       <td className="px-4 py-3 text-right">
-                        <a
-                          href={`/lead/${l.access_token}`}
-                          target="_blank"
-                          rel="noreferrer"
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex items-center gap-1 text-convergeo-orange hover:underline text-xs"
-                        >
-                          view <ExternalLink className="h-3 w-3" />
-                        </a>
+                        <span className="inline-flex items-center gap-3">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditLeadId(l.id);
+                            }}
+                            title={`Edit ${l.company_name || "lead"}`}
+                            aria-label={`Edit ${l.company_name || "lead"}`}
+                            className="inline-flex items-center gap-1 text-muted hover:text-convergeo-orange text-xs transition-colors"
+                          >
+                            <Pencil className="h-3 w-3" />
+                          </button>
+                          <a
+                            href={`/lead/${l.access_token}`}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="inline-flex items-center gap-1 text-convergeo-orange hover:underline text-xs"
+                          >
+                            view <ExternalLink className="h-3 w-3" />
+                          </a>
+                        </span>
                       </td>
                     )}
                   </tr>
@@ -888,6 +905,14 @@ export function LeadsTab() {
         leadId={openLeadId}
         open={openLeadId !== null}
         onClose={() => setOpenLeadId(null)}
+        onEdit={(id) => setEditLeadId(id)}
+      />
+
+      <EditLeadModal
+        leadId={editLeadId}
+        open={editLeadId !== null}
+        onClose={() => setEditLeadId(null)}
+        onSaved={() => mutate()}
       />
     </div>
   );
