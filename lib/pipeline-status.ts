@@ -16,6 +16,7 @@ export const PIPELINE_STATUSES = [
   "won",
   "skipped",
   "unsubscribed",
+  "bounced",
 ] as const;
 
 export type PipelineStatus = (typeof PIPELINE_STATUSES)[number];
@@ -31,6 +32,7 @@ export const PIPELINE_STATUS_LABELS: Record<PipelineStatus, string> = {
   won: "Won",
   skipped: "Skipped",
   unsubscribed: "Unsubscribed",
+  bounced: "Bounced",
 };
 
 export function pipelineStatusLabel(status: string | null | undefined): string {
@@ -40,7 +42,8 @@ export function pipelineStatusLabel(status: string | null | undefined): string {
 
 /**
  * Statuses that mean an outreach message actually went out.
- * Unsubscribed leads were sent to (that is how they could unsubscribe), so they count.
+ * Unsubscribed and bounced leads were sent to (that is how they could unsubscribe
+ * or bounce), so they count.
  */
 export const OUTREACH_SENT_STATUSES: readonly string[] = [
   "sent",
@@ -48,6 +51,7 @@ export const OUTREACH_SENT_STATUSES: readonly string[] = [
   "meeting_booked",
   "won",
   "unsubscribed",
+  "bounced",
 ];
 
 /** Statuses that mean the prospect replied (or progressed beyond a reply). */
