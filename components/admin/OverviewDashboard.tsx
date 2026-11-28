@@ -124,7 +124,6 @@ export function OverviewDashboard() {
           layout="vertical"
           loading={isLoading}
           height={260}
-          showLabels
           minTickGap={24}
           formatCategory={(d) =>
             new Date(String(d)).toLocaleDateString("en-GB", {
