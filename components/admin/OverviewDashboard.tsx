@@ -13,6 +13,7 @@ import { StatTile } from "@/components/ui/StatTile";
 import { BarChartCard } from "@/components/charts/BarChartCard";
 import { StackedBarChartCard } from "@/components/charts/StackedBarChartCard";
 import { PieChartCard } from "@/components/charts/PieChartCard";
+import { PipelineHealthBanner } from "@/components/admin/PipelineHealthBanner";
 import { Card, CardEyebrow } from "@/components/ui/Card";
 import { SkeletonStack } from "@/components/ui/Skeleton";
 import { humanize, timeAgo } from "@/lib/utils";
@@ -63,6 +64,8 @@ export function OverviewDashboard() {
 
   return (
     <div className="space-y-5">
+      <PipelineHealthBanner />
+
       {/* KPI row — six */}
       <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         <StatTile
@@ -122,10 +125,11 @@ export function OverviewDashboard() {
           loading={isLoading}
           height={260}
           showLabels
+          minTickGap={24}
           formatCategory={(d) =>
-            new Date(String(d)).toLocaleDateString(undefined, {
-              month: "short",
+            new Date(String(d)).toLocaleDateString("en-GB", {
               day: "numeric",
+              month: "short",
             })
           }
         />

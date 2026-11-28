@@ -32,6 +32,8 @@ interface BarChartCardProps {
   showLabels?: boolean;
   formatValue?: (v: number) => string;
   formatCategory?: (c: string) => string;
+  /** When set, category ticks are thinned to avoid overlap (use for dense axes like 30 days). */
+  minTickGap?: number;
 }
 
 export function BarChartCard({
@@ -49,6 +51,7 @@ export function BarChartCard({
   showLabels,
   formatValue,
   formatCategory,
+  minTickGap,
 }: BarChartCardProps) {
   const isHorizontal = layout === "horizontal";
 
@@ -107,7 +110,8 @@ export function BarChartCard({
                     axisLine={false}
                     stroke="rgb(var(--chart-axis))"
                     tick={{ fontSize: 11 }}
-                    interval={0}
+                    interval={minTickGap ? "preserveStartEnd" : 0}
+                    minTickGap={minTickGap ?? 5}
                     tickFormatter={formatCategory}
                   />
                   <YAxis
