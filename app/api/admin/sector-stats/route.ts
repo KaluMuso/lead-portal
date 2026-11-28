@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
+import { hasReplied } from "@/lib/pipeline-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,11 +18,6 @@ type Lead = {
   replied_at: string | null;
 };
 
-function hasReplied(l: Lead) {
-  if (l.replied_at) return true;
-  return l.pipeline_status === "replied" || l.pipeline_status === "meeting_booked";
-}
-
 function median(nums: number[]) {
   if (nums.length === 0) return 0;
   const s = [...nums].sort((a, b) => a - b);
@@ -27,20 +25,22 @@ function median(nums: number[]) {
   return s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const sb = getServiceClient();
-  const { data, error } = await sb
-    .from("company_cold_leads")
-    .select("id, sector, digital_score, conversion_trigger, pipeline_status, sent_at, replied_at")
-    .limit(8000);
+  const { data, error } = await fetchAllRows<Lead>(() =>
+    sb
+      .from("company_cold_leads")
+      .select("id, sector, digital_score, conversion_trigger, pipeline_status, sent_at, replied_at")
+      .order("id", { ascending: true })
+  );
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse(error);
 
-  const leads = (data || []) as Lead[];
+  const leads = data;
 
   const bySector = new Map<
     string,
@@ -99,4 +99,12 @@ export async function GET(req: NextRequest) {
     sectors: sectors.sort((a, b) => b.count - a.count),
     generatedAt: new Date().toISOString(),
   });
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }

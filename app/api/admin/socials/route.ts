@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,23 +26,25 @@ function nonempty(v: string | null | undefined) {
   return v != null && String(v).trim() !== "";
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const sb = getServiceClient();
-  const { data, error } = await sb
-    .from("company_cold_leads")
-    .select(
-      "id, facebook, linkedin, instagram, whatsapp, pipeline_status, sector, company_name, trading_name, digital_score, last_enriched_at, updated_at"
-    )
-    .neq("pipeline_status", "skipped")
-    .limit(8000);
+  const { data, error } = await fetchAllRows<Row>(() =>
+    sb
+      .from("company_cold_leads")
+      .select(
+        "id, facebook, linkedin, instagram, whatsapp, pipeline_status, sector, company_name, trading_name, digital_score, last_enriched_at, updated_at"
+      )
+      .neq("pipeline_status", "skipped")
+      .order("id", { ascending: true })
+  );
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse(error);
 
-  const rows = (data || []) as Row[];
+  const rows = data;
   const total = rows.length;
   const has_fb = rows.filter((r) => nonempty(r.facebook)).length;
   const has_li = rows.filter((r) => nonempty(r.linkedin)).length;
@@ -126,4 +130,12 @@ export async function GET(req: NextRequest) {
     gapLeaders,
     generatedAt: new Date().toISOString(),
   });
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }

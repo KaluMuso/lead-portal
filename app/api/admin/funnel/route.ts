@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
+import {
+  hasMeetingBooked,
+  hasReplied,
+  isApprovedOrSent,
+} from "@/lib/pipeline-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -21,17 +28,6 @@ function inRange(iso: string | null, start: number, end: number) {
   return t >= start && t <= end;
 }
 
-function hasReplied(l: Lead) {
-  if (l.replied_at) return true;
-  const s = l.pipeline_status;
-  return s === "replied" || s === "meeting_booked";
-}
-
-function hasMeeting(l: Lead) {
-  if (l.meeting_booked_at) return true;
-  return l.pipeline_status === "meeting_booked";
-}
-
 function hoursBetween(a: string | null, b: string | null) {
   if (!a || !b) return null;
   const ms = new Date(b).getTime() - new Date(a).getTime();
@@ -39,7 +35,7 @@ function hoursBetween(a: string | null, b: string | null) {
   return ms / (1000 * 60 * 60);
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -53,14 +49,16 @@ export async function GET(req: NextRequest) {
   else start = 0;
 
   const sb = getServiceClient();
-  const { data, error } = await sb
-    .from("company_cold_leads")
-    .select("id, pipeline_status, last_enriched_at, created_at, sent_at, replied_at, meeting_booked_at")
-    .limit(8000);
+  const { data, error } = await fetchAllRows<Lead>(() =>
+    sb
+      .from("company_cold_leads")
+      .select("id, pipeline_status, last_enriched_at, created_at, sent_at, replied_at, meeting_booked_at")
+      .order("id", { ascending: true })
+  );
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) return apiErrorResponse(error);
 
-  const leads = (data || []) as Lead[];
+  const leads = data;
 
   const cohort = leads.filter((l) => {
     if (range === "all") return true;
@@ -70,11 +68,9 @@ export async function GET(req: NextRequest) {
 
   const enriched = cohort.length;
   const awaiting = cohort.filter((l) => l.pipeline_status === "awaiting_approval").length;
-  const approvedSent = cohort.filter((l) =>
-    ["approved", "sent", "replied", "meeting_booked"].includes(l.pipeline_status || "")
-  ).length;
+  const approvedSent = cohort.filter(isApprovedOrSent).length;
   const replied = cohort.filter(hasReplied).length;
-  const meeting = cohort.filter(hasMeeting).length;
+  const meeting = cohort.filter(hasMeetingBooked).length;
   const won = cohort.filter((l) => l.pipeline_status === "won").length;
 
   const stages = [
@@ -117,4 +113,12 @@ export async function GET(req: NextRequest) {
     },
     generatedAt: new Date().toISOString(),
   });
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }

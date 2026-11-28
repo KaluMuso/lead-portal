@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,24 +21,26 @@ const ZM_PROVINCES: Array<{ code: string; name: string; x: number; y: number }> 
   { code: "01", name: "Western", x: 22, y: 52 },
 ];
 
-export async function GET(_req: NextRequest) {
+async function handle(_req: NextRequest) {
   if (!(await verifyAdmin(_req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const sb = getServiceClient();
-  const { data, error } = await sb
-    .from("company_cold_leads")
-    .select("primary_province, primary_city, digital_score")
-    .limit(8000);
-
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  const rows = (data || []) as Array<{
+  const { data, error } = await fetchAllRows<{
     primary_province: string | null;
     primary_city: string | null;
     digital_score: number | null;
-  }>;
+  }>(() =>
+    sb
+      .from("company_cold_leads")
+      .select("primary_province, primary_city, digital_score")
+      .order("id", { ascending: true })
+  );
+
+  if (error) return apiErrorResponse(error);
+
+  const rows = data;
 
   const provinceCounts = new Map<string, { count: number; scoreSum: number; scoreN: number }>();
   for (const r of rows) {
@@ -105,4 +109,12 @@ export async function GET(_req: NextRequest) {
     mapBubbles,
     generatedAt: new Date().toISOString(),
   });
+}
+
+export async function GET(_req: NextRequest) {
+  try {
+    return await handle(_req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }
