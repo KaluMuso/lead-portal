@@ -23,7 +23,7 @@ export async function PATCH(
 
   const { id } = await params;
   const numericId = Number(id);
-  if (!Number.isFinite(numericId)) {
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
 
@@ -51,7 +51,10 @@ export async function PATCH(
     .eq("id", numericId)
     .maybeSingle();
 
-  if (fetchErr) return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+  if (fetchErr) {
+    console.error("lead recheck fetch failed", fetchErr.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
   if (!existing) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
   const nowIso = new Date().toISOString();
@@ -73,6 +76,9 @@ export async function PATCH(
     .update(patch)
     .eq("id", numericId);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("lead recheck update failed", error.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
   return NextResponse.json({ ok: true });
 }

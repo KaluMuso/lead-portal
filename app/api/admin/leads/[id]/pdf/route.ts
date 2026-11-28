@@ -14,7 +14,7 @@ export async function GET(
   }
   const { id } = await params;
   const numericId = Number(id);
-  if (!Number.isFinite(numericId)) {
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
   const sb = getServiceClient();
@@ -25,7 +25,10 @@ export async function GET(
     )
     .eq("id", numericId)
     .maybeSingle();
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("lead pdf fetch failed", error.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
   if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
 
   // Lazy-load to keep this Node module out of the client bundle.

@@ -27,7 +27,9 @@ export async function generateMetadata({
     title: `${name} · Lead profile`,
     description:
       lead.summary || `Convergeo Lead Intelligence profile for ${name} — digital readiness, contact details, and tailored next steps.`,
-    robots: { index: false, follow: false },
+    robots: { index: false, follow: false, nocache: true },
+    // Keep the secret token out of Referer headers sent to Calendly, WhatsApp, etc.
+    referrer: "no-referrer",
     openGraph: {
       title: `${name} · Convergeo`,
       description: lead.summary ?? `Digital readiness snapshot for ${name}.`,
@@ -67,7 +69,8 @@ export default async function LeadPage({
       .from("company_cold_leads")
       .select("digital_score")
       .eq("sector", lead.sector)
-      .neq("id", lead.id);
+      .neq("id", lead.id)
+      .limit(1000);
 
     if (!error && peerStats?.length) {
       const peerScores = peerStats
