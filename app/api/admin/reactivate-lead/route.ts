@@ -11,12 +11,17 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => null);
-  const id = body?.id as number | undefined;
-  const contact_email = body?.contact_email as string | undefined;
-  const whatsapp = body?.whatsapp as string | undefined;
+  const id = Number(body?.id);
+  const contact_email =
+    typeof body?.contact_email === "string" ? body.contact_email.trim().slice(0, 254) : undefined;
+  const whatsapp =
+    typeof body?.whatsapp === "string" ? body.whatsapp.trim().slice(0, 40) : undefined;
 
-  if (id === undefined || id === null) {
-    return NextResponse.json({ error: "id required" }, { status: 400 });
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    return NextResponse.json({ error: "valid id required" }, { status: 400 });
+  }
+  if (contact_email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(contact_email)) {
+    return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
   }
 
   const sb = getServiceClient();
@@ -27,7 +32,10 @@ export async function POST(req: NextRequest) {
     .eq("id", id)
     .maybeSingle();
 
-  if (fetchErr) return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+  if (fetchErr) {
+    console.error("reactivate-lead fetch failed", fetchErr.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
   if (!existing) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
   const noteLine = `[Reactivated ${new Date().toISOString().slice(0, 10)}] Manual research; new email: ${contact_email?.trim() || "(unchanged)"}; whatsapp: ${whatsapp?.trim() || "(unchanged)"}`;
@@ -48,7 +56,10 @@ export async function POST(req: NextRequest) {
 
   const { error } = await sb.from("company_cold_leads").update(patch).eq("id", id);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("reactivate-lead update failed", error.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
 
   const webhook = process.env.N8N_REACTIVATE_WEBHOOK_URL;
   if (webhook) {
@@ -57,6 +68,7 @@ export async function POST(req: NextRequest) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
+        signal: AbortSignal.timeout(8000),
       });
     } catch {
       // optional webhook — still return ok

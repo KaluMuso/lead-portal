@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { sanitizeHttpUrl } from "@/lib/url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -14,7 +15,7 @@ export async function GET(
   }
   const { id } = await params;
   const numericId = Number(id);
-  if (!Number.isFinite(numericId)) {
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
   const sb = getServiceClient();
@@ -26,7 +27,10 @@ export async function GET(
     .eq("id", numericId)
     .maybeSingle();
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("admin lead GET failed", error.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
   if (!data) return NextResponse.json({ error: "Not found" }, { status: 404 });
   return NextResponse.json({ lead: data });
 }
@@ -49,6 +53,8 @@ const EDITABLE_FIELDS = [
   "personalized_hook",
 ] as const;
 
+const LONG_TEXT_FIELDS = new Set(["summary", "conversion_trigger", "personalized_hook"]);
+
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export async function PATCH(
@@ -60,7 +66,7 @@ export async function PATCH(
   }
   const { id } = await params;
   const numericId = Number(id);
-  if (!Number.isFinite(numericId)) {
+  if (!Number.isSafeInteger(numericId) || numericId <= 0) {
     return NextResponse.json({ error: "Invalid id" }, { status: 400 });
   }
 
@@ -85,6 +91,16 @@ export async function PATCH(
         return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
       }
     }
+    if (value && value.length > (LONG_TEXT_FIELDS.has(field) ? 4000 : 300)) {
+      return NextResponse.json({ error: `${field} is too long` }, { status: 400 });
+    }
+    if ((field === "website" || field === "facebook") && value) {
+      const clean = sanitizeHttpUrl(value);
+      if (!clean) {
+        return NextResponse.json({ error: `Invalid ${field} URL` }, { status: 400 });
+      }
+      value = clean;
+    }
     patch[field] = value;
     changedFields.push(field);
   }
@@ -101,7 +117,10 @@ export async function PATCH(
     .select("id, notes, contact_email")
     .eq("id", numericId)
     .maybeSingle();
-  if (fetchErr) return NextResponse.json({ error: fetchErr.message }, { status: 500 });
+  if (fetchErr) {
+    console.error("admin lead PATCH fetch failed", fetchErr.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
   if (!existing) return NextResponse.json({ error: "Lead not found" }, { status: 404 });
 
   const emailChanged =
@@ -126,7 +145,10 @@ export async function PATCH(
     .from("company_cold_leads")
     .update(patch)
     .eq("id", numericId);
-  if (updateErr) return NextResponse.json({ error: updateErr.message }, { status: 500 });
+  if (updateErr) {
+    console.error("admin lead PATCH update failed", updateErr.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
 
   if (restartOutreach) {
     // Same optional n8n hook the reactivate flow uses.
@@ -137,6 +159,7 @@ export async function PATCH(
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ id: numericId }),
+          signal: AbortSignal.timeout(8000),
         });
       } catch {
         // optional webhook — still return ok

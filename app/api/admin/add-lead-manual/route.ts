@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { sanitizeHttpUrl } from "@/lib/url";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -23,7 +24,9 @@ type Body = {
   notes?: string;
 };
 
-const trim = (v: unknown) => (typeof v === "string" ? v.trim() : "");
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const MAX_LEN = 300;
+const trim = (v: unknown) => (typeof v === "string" ? v.trim().slice(0, MAX_LEN) : "");
 const trimOrNull = (v: unknown) => {
   const s = trim(v);
   return s ? s : null;
@@ -37,9 +40,24 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as Body | null;
   if (!body) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
 
+  if (typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
   const company_name = trim(body.company_name);
   if (!company_name) {
     return NextResponse.json({ error: "company_name required" }, { status: 400 });
+  }
+
+  const websiteRaw = trim(body.website);
+  const facebookRaw = trim(body.facebook);
+  const website = websiteRaw ? sanitizeHttpUrl(websiteRaw) : null;
+  const facebook = facebookRaw ? sanitizeHttpUrl(facebookRaw) : null;
+  if (websiteRaw && !website) {
+    return NextResponse.json({ error: "Invalid website URL" }, { status: 400 });
+  }
+  if (facebookRaw && !facebook) {
+    return NextResponse.json({ error: "Invalid facebook URL" }, { status: 400 });
   }
 
   const slug = company_name
@@ -49,7 +67,10 @@ export async function POST(req: NextRequest) {
   const lead_key = `${slug || "lead"}_manual_${Date.now()}`;
 
   const email = trim(body.contact_email).toLowerCase();
-  const noteBody = trim(body.notes);
+  if (email && !EMAIL_RE.test(email)) {
+    return NextResponse.json({ error: "Invalid email address" }, { status: 400 });
+  }
+  const noteBody = typeof body.notes === "string" ? body.notes.trim().slice(0, 2000) : "";
   const noteLine = noteBody
     ? `[Manual entry ${new Date().toISOString().slice(0, 10)}] ${noteBody}`
     : null;
@@ -65,8 +86,8 @@ export async function POST(req: NextRequest) {
       contact_email: email || null,
       phone: trimOrNull(body.phone),
       whatsapp: trimOrNull(body.whatsapp),
-      website: trimOrNull(body.website),
-      facebook: trimOrNull(body.facebook),
+      website,
+      facebook,
       address: trimOrNull(body.address),
       primary_city: trimOrNull(body.primary_city),
       primary_province: trimOrNull(body.primary_province),
@@ -79,7 +100,8 @@ export async function POST(req: NextRequest) {
     .single();
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    console.error("add-lead-manual: insert failed", error.message);
+    return NextResponse.json({ error: "Could not create lead" }, { status: 500 });
   }
 
   if (N8N_WEBHOOK) {
@@ -88,6 +110,7 @@ export async function POST(req: NextRequest) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: data.id, lead_key: data.lead_key }),
+        signal: AbortSignal.timeout(8000),
       });
     } catch (e) {
       console.error("n8n manual-lead webhook failed", e);

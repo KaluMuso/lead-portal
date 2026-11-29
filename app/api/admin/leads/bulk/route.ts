@@ -5,6 +5,7 @@ import { verifyAdmin } from "@/lib/admin-auth";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
+const MAX_BULK_IDS = 500;
 const ALLOWED = new Set(["skipped", "awaiting_approval"]);
 
 export async function POST(req: NextRequest) {
@@ -26,7 +27,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const numericIds = ids.map((id) => Number(id)).filter((n) => Number.isFinite(n));
+  if (ids.length > MAX_BULK_IDS) {
+    return NextResponse.json({ error: `Too many ids (max ${MAX_BULK_IDS})` }, { status: 400 });
+  }
+  const numericIds = Array.from(
+    new Set(ids.map((id) => Number(id)).filter((n) => Number.isSafeInteger(n) && n > 0))
+  );
   if (numericIds.length === 0) {
     return NextResponse.json({ error: "no valid ids" }, { status: 400 });
   }
@@ -37,6 +43,9 @@ export async function POST(req: NextRequest) {
     .update({ pipeline_status })
     .in("id", numericIds);
 
-  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  if (error) {
+    console.error("bulk lead update failed", error.message);
+    return NextResponse.json({ error: "Database error" }, { status: 500 });
+  }
   return NextResponse.json({ ok: true, updated: numericIds.length });
 }

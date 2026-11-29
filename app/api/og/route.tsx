@@ -1,13 +1,16 @@
 import { ImageResponse } from "next/og";
-import { fetchLeadByAccessToken } from "@/lib/fetch-public-lead";
+import { fetchLeadByAccessToken, isValidAccessToken } from "@/lib/fetch-public-lead";
 import type { NextRequest } from "next/server";
 
 export const revalidate = 3600;
 
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token")?.trim();
-  if (!token) {
-    return new Response("Missing token", { status: 400 });
+  if (!token || !isValidAccessToken(token)) {
+    return new Response("Invalid token", {
+      status: 400,
+      headers: { "Cache-Control": "public, s-maxage=3600" },
+    });
   }
 
   const lead = await fetchLeadByAccessToken(token);
@@ -29,11 +32,18 @@ export async function GET(request: NextRequest) {
           Convergeo · Lead unavailable
         </div>
       ),
-      { width: 1200, height: 630 }
+      {
+        width: 1200,
+        height: 630,
+        status: 404,
+        headers: { "Cache-Control": "public, s-maxage=300", "X-Robots-Tag": "noindex" },
+      }
     );
   }
 
-  const name = lead.trading_name || lead.company_name || "Your business";
+  const fullName = lead.trading_name || lead.company_name || "Your business";
+  // Cap length so a pathological name can't blow up layout/render time.
+  const name = fullName.length > 70 ? fullName.slice(0, 67) + "..." : fullName;
   const score = typeof lead.digital_score === "number" ? lead.digital_score : 0;
   const pct = Math.max(0, Math.min(1, score / 100));
 
@@ -151,6 +161,7 @@ export async function GET(request: NextRequest) {
       height: 630,
       headers: {
         "Cache-Control": "public, s-maxage=3600, stale-while-revalidate=86400",
+        "X-Robots-Tag": "noindex",
       },
     }
   );
