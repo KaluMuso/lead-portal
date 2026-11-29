@@ -23,6 +23,7 @@ import {
 } from "@/components/admin/ResearchFieldButton";
 import { displayUrl, normalizeExternalUrl } from "@/lib/url";
 import { humanize, timeAgo } from "@/lib/utils";
+import { ApproveLeadsDialog, rejectLeads } from "@/components/admin/ApproveLeadsDialog";
 import type { Lead } from "@/lib/supabase";
 
 const fetcher = async (url: string) => {
@@ -43,18 +44,39 @@ export function LeadDetailSheet({
   open,
   onClose,
   onEdit,
+  onChanged,
 }: {
   leadId: number | null;
   open: boolean;
   onClose: () => void;
   onEdit?: (id: number) => void;
+  /** Called after this lead was approved or rejected, with a plain-English result. */
+  onChanged?: (message: string) => void;
 }) {
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const { data, isLoading, mutate } = useSWR<{ lead: FullLead }>(
     leadId !== null ? `/api/admin/leads/${leadId}` : null,
     fetcher,
     { revalidateOnFocus: false }
   );
   const lead = data?.lead;
+
+  async function reject() {
+    if (!lead || rejecting) return;
+    setRejecting(true);
+    setActionError(null);
+    try {
+      const { message } = await rejectLeads([lead.id]);
+      await mutate();
+      onChanged?.(message);
+    } catch (e) {
+      setActionError(e instanceof Error ? e.message : "Something went wrong");
+    } finally {
+      setRejecting(false);
+    }
+  }
 
   return (
     <Sheet
@@ -114,6 +136,29 @@ export function LeadDetailSheet({
             </>
           ) : (
             <>
+              {lead.pipeline_status === "awaiting_approval" && (
+                <Card padding="md" variant="accent">
+                  <CardEyebrow>Awaiting your approval</CardEyebrow>
+                  <p className="mt-2 text-sm text-ink">
+                    Review the drafted outreach below. Approving queues it for your n8n outreach
+                    workflow to send.
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button size="sm" variant="primary" onClick={() => setApproveOpen(true)}>
+                      Approve &amp; send
+                    </Button>
+                    <Button size="sm" variant="secondary" onClick={reject} loading={rejecting}>
+                      Reject
+                    </Button>
+                  </div>
+                  {actionError && (
+                    <p role="alert" className="mt-2 text-sm text-red-600 dark:text-red-400">
+                      Couldn&apos;t update lead: {actionError}
+                    </p>
+                  )}
+                </Card>
+              )}
+
               <PublicLinkBlock token={lead.access_token} email={lead.contact_email} />
 
               <Card padding="md">
@@ -140,6 +185,13 @@ export function LeadDetailSheet({
                 </Card>
               )}
 
+              {lead.pipeline_status === "awaiting_approval" &&
+                !lead.email1_body &&
+                !lead.whatsapp_body && (
+                  <p className="text-sm text-muted italic">
+                    No drafted outreach on file for this lead yet.
+                  </p>
+                )}
               {lead.email1_body && (
                 <CodeBlock
                   title="Email body (cold #1)"
@@ -159,6 +211,23 @@ export function LeadDetailSheet({
           )}
         </SheetBody>
       </SheetContent>
+      {lead && (
+        <ApproveLeadsDialog
+          open={approveOpen}
+          onOpenChange={setApproveOpen}
+          leads={[
+            {
+              id: lead.id,
+              name: lead.trading_name || lead.company_name || `Lead #${lead.id}`,
+              status: lead.pipeline_status,
+            },
+          ]}
+          onDone={async (message) => {
+            await mutate();
+            onChanged?.(message);
+          }}
+        />
+      )}
     </Sheet>
   );
 }
