@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
+import { hasReplied } from "@/lib/pipeline-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -16,11 +19,6 @@ type Lead = {
   prompt_version?: string | null;
 };
 
-function hasReplied(l: Lead) {
-  if (l.replied_at) return true;
-  return l.pipeline_status === "replied" || l.pipeline_status === "meeting_booked";
-}
-
 function scoreBand(s: number | null) {
   if (s === null || s === undefined) return "unknown";
   if (s <= 30) return "0–30";
@@ -28,7 +26,7 @@ function scoreBand(s: number | null) {
   return "70+";
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -36,22 +34,26 @@ export async function GET(req: NextRequest) {
   const sb = getServiceClient();
 
   let leads: Lead[] = [];
-  const full = await sb
-    .from("company_cold_leads")
-    .select(
-      "id, sector, digital_score, pipeline_status, sent_at, replied_at, whatsapp_body, prompt_version"
-    )
-    .limit(8000);
+  const full = await fetchAllRows<Lead>(() =>
+    sb
+      .from("company_cold_leads")
+      .select(
+        "id, sector, digital_score, pipeline_status, sent_at, replied_at, whatsapp_body, prompt_version"
+      )
+      .order("id", { ascending: true })
+  );
 
   if (full.error) {
-    const basic = await sb
-      .from("company_cold_leads")
-      .select("id, sector, digital_score, pipeline_status, sent_at, replied_at, whatsapp_body")
-      .limit(8000);
-    if (basic.error) return NextResponse.json({ error: basic.error.message }, { status: 500 });
-    leads = (basic.data || []) as Lead[];
+    const basic = await fetchAllRows<Lead>(() =>
+      sb
+        .from("company_cold_leads")
+        .select("id, sector, digital_score, pipeline_status, sent_at, replied_at, whatsapp_body")
+        .order("id", { ascending: true })
+    );
+    if (basic.error) return apiErrorResponse(basic.error);
+    leads = basic.data;
   } else {
-    leads = (full.data || []) as Lead[];
+    leads = full.data;
   }
 
   const emailLeads = leads.filter(
@@ -135,4 +137,12 @@ export async function GET(req: NextRequest) {
     abTest,
     generatedAt: new Date().toISOString(),
   });
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }

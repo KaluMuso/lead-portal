@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
+import {
+  PIPELINE_STATUSES,
+  hasMeetingBooked,
+  hasReplied,
+  isOutreachSent,
+} from "@/lib/pipeline-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -24,15 +32,6 @@ type LeadRow = {
   meeting_booked_at: string | null;
 };
 
-const FUNNEL_ORDER = [
-  "new",
-  "awaiting_approval",
-  "approved",
-  "sent",
-  "replied",
-  "meeting_booked",
-];
-
 const SCORE_BUCKETS: Array<{ bucket: string; min: number; max: number }> = [
   { bucket: "0-19", min: 0, max: 19 },
   { bucket: "20-39", min: 20, max: 39 },
@@ -52,22 +51,11 @@ function daysAgo(n: number) {
   return d;
 }
 
-function hasReplied(l: LeadRow): boolean {
-  if (l.replied_at) return true;
-  const s = l.pipeline_status;
-  return s === "replied" || s === "meeting_booked";
-}
-
-function hasMeetingBooked(l: LeadRow): boolean {
-  if (l.meeting_booked_at) return true;
-  return l.pipeline_status === "meeting_booked";
-}
-
 function activityTimestamp(l: LeadRow): string | null {
   return l.updated_at || l.last_enriched_at || l.created_at;
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -100,15 +88,18 @@ export async function GET(req: NextRequest) {
     "meeting_booked_at",
   ].join(", ");
 
-  const { data, error } = await sb
-    .from("company_cold_leads")
-    .select(selectCols)
-    .limit(8000);
+  const { data, error } = await fetchAllRows<LeadRow>(
+    () =>
+      sb
+        .from("company_cold_leads")
+        .select(selectCols)
+        .order("id", { ascending: true })
+  );
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse(error);
   }
-  const leads = (data || []) as unknown as LeadRow[];
+  const leads = data;
 
   const total = leads.length;
   const awaitingApproval = leads.filter((l) => l.pipeline_status === "awaiting_approval").length;
@@ -116,15 +107,9 @@ export async function GET(req: NextRequest) {
   const replied = leads.filter(hasReplied).length;
   const meetingsBooked = leads.filter(hasMeetingBooked).length;
 
-  const outreachDenominator = leads.filter((l) =>
-    ["sent", "replied", "meeting_booked"].includes(l.pipeline_status || "")
-  ).length;
+  const outreachSent = leads.filter(isOutreachSent).length;
   const replyRate =
-    outreachDenominator === 0 ? 0 : Number(((replied / outreachDenominator) * 100).toFixed(1));
-
-  const outreachSent = leads.filter((l) =>
-    ["sent", "replied", "meeting_booked"].includes(l.pipeline_status || "")
-  ).length;
+    outreachSent === 0 ? 0 : Number(((replied / outreachSent) * 100).toFixed(1));
 
   const sevenDaysAgo = daysAgo(7).getTime();
   const fourteenDaysAgo = daysAgo(14).getTime();
@@ -146,10 +131,13 @@ export async function GET(req: NextRequest) {
     const s = l.pipeline_status || "new";
     statusCounts.set(s, (statusCounts.get(s) ?? 0) + 1);
   }
-  const funnel = FUNNEL_ORDER.map((status) => ({
-    status,
-    count: statusCounts.get(status) ?? 0,
-  })).filter((row) => row.count > 0);
+  // Known statuses in pipeline order, then any unexpected statuses so nothing is dropped.
+  const unknownStatuses = Array.from(statusCounts.keys()).filter(
+    (s) => !(PIPELINE_STATUSES as readonly string[]).includes(s)
+  );
+  const funnel = [...PIPELINE_STATUSES, ...unknownStatuses]
+    .map((status) => ({ status, count: statusCounts.get(status) ?? 0 }))
+    .filter((row) => row.count > 0);
 
   const verCounts = new Map<string, number>();
   for (const l of leads) {
@@ -257,15 +245,7 @@ export async function GET(req: NextRequest) {
     .sort((a, b) => b.avgScore - a.avgScore)
     .slice(0, 5);
 
-  const PIPELINE_DONUT_ORDER = [
-    "awaiting_approval",
-    "sent",
-    "skipped",
-    "replied",
-    "meeting_booked",
-    "unsubscribed",
-  ];
-  const pipelineDonut = PIPELINE_DONUT_ORDER.map((status) => ({
+  const pipelineDonut = PIPELINE_STATUSES.filter((s) => s !== "new" && s !== "approved").map((status) => ({
     status,
     count: statusCounts.get(status) ?? 0,
   })).filter((r) => r.count > 0);
@@ -317,4 +297,12 @@ export async function GET(req: NextRequest) {
     recentActivity,
     generatedAt: new Date().toISOString(),
   });
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }

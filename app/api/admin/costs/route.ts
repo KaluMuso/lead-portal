@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,19 +47,18 @@ function daysAgo(n: number) {
   return d;
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
   const sb = getServiceClient();
 
-  const { data: leads, error } = await sb
-    .from("company_cold_leads")
-    .select("id, last_enriched_at")
-    .limit(5000);
+  const { data: leads, error } = await fetchAllRows<{ id: number; last_enriched_at: string | null }>(() =>
+    sb.from("company_cold_leads").select("id, last_enriched_at").order("id", { ascending: true })
+  );
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse(error);
   }
 
   // Build daily series for last 30 days
@@ -126,4 +127,12 @@ export async function GET(req: NextRequest) {
     },
     generatedAt: new Date().toISOString(),
   });
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }

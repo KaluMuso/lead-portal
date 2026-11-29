@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -13,9 +15,10 @@ export async function GET(req: NextRequest) {
   const status = req.nextUrl.searchParams.get("pipeline_status");
 
   const sb = getServiceClient();
-  let q = sb
-    .from("company_cold_leads")
-    .select(
+  const { data, error } = await fetchAllRows<Record<string, unknown>>(() => {
+    let q = sb
+      .from("company_cold_leads")
+      .select(
       [
         "id",
         "access_token",
@@ -33,18 +36,22 @@ export async function GET(req: NextRequest) {
         "priority",
         "last_enriched_at",
       ].join(", ")
-    )
-    .order("id", { ascending: false })
-    .limit(4000);
-
-  if (status) {
-    q = q.eq("pipeline_status", status);
-  }
-
-  const { data, error } = await q;
+      )
+      .order("id", { ascending: false });
+    if (status) q = q.eq("pipeline_status", status);
+    return q;
+  });
 
   if (error) {
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return apiErrorResponse(error);
   }
-  return NextResponse.json({ leads: data || [] });
+  return NextResponse.json({ leads: data });
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }

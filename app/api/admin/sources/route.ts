@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/supabase";
 import { verifyAdmin } from "@/lib/admin-auth";
+import { apiErrorResponse } from "@/lib/api-errors";
+import { fetchAllRows } from "@/lib/fetch-all";
+import { hasReplied } from "@/lib/pipeline-status";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,11 +20,6 @@ type Lead = {
 function sourceOf(l: Lead) {
   const raw = l.lead_source || l.source;
   return (raw && String(raw).trim()) || "Yellow Pages";
-}
-
-function hasReplied(l: Lead) {
-  if (l.replied_at) return true;
-  return l.pipeline_status === "replied" || l.pipeline_status === "meeting_booked";
 }
 
 function aggregateSources(leads: Lead[]) {
@@ -61,24 +59,28 @@ function aggregateSources(leads: Lead[]) {
   });
 }
 
-export async function GET(req: NextRequest) {
+async function handle(req: NextRequest) {
   if (!(await verifyAdmin(req))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
   const sb = getServiceClient();
-  const { data, error } = await sb
-    .from("company_cold_leads")
-    .select("lead_source, source, digital_score, pipeline_status, sent_at, replied_at")
-    .limit(8000);
+  const { data, error } = await fetchAllRows<Lead>(() =>
+    sb
+      .from("company_cold_leads")
+      .select("lead_source, source, digital_score, pipeline_status, sent_at, replied_at")
+      .order("id", { ascending: true })
+  );
 
   if (error) {
-    const { data: fb, error: e2 } = await sb
-      .from("company_cold_leads")
-      .select("digital_score, pipeline_status, sent_at, replied_at")
-      .limit(8000);
-    if (e2) return NextResponse.json({ error: e2.message }, { status: 500 });
-    const leads = ((fb || []) as unknown as Omit<Lead, "lead_source" | "source">[]).map((l) => ({
+    const { data: fb, error: e2 } = await fetchAllRows<Omit<Lead, "lead_source" | "source">>(() =>
+      sb
+        .from("company_cold_leads")
+        .select("digital_score, pipeline_status, sent_at, replied_at")
+        .order("id", { ascending: true })
+    );
+    if (e2) return apiErrorResponse(e2);
+    const leads = fb.map((l) => ({
       ...l,
       lead_source: null,
       source: null,
@@ -86,5 +88,13 @@ export async function GET(req: NextRequest) {
     return aggregateSources(leads);
   }
 
-  return aggregateSources((data || []) as Lead[]);
+  return aggregateSources(data);
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    return await handle(req);
+  } catch (e) {
+    return apiErrorResponse(e);
+  }
 }
