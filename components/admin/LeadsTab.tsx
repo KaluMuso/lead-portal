@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { LeadDetailSheet } from "./LeadDetailSheet";
 import { EditLeadModal } from "./EditLeadModal";
+import { ApproveLeadsDialog, rejectLeads } from "./ApproveLeadsDialog";
 import { cn, humanize } from "@/lib/utils";
 import { detectLeadSource, type AdminLead, type LeadSource } from "@/lib/admin-types";
 
@@ -129,6 +130,9 @@ export function LeadsTab() {
   const [editLeadId, setEditLeadId] = useState<number | null>(null);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [showCols, setShowCols] = useState(false);
+  const [approveOpen, setApproveOpen] = useState(false);
+  const [notice, setNotice] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
+  const [rejecting, setRejecting] = useState(false);
   const [visible, setVisible] = useState<Record<string, boolean>>(() => {
     const o: Record<string, boolean> = { select: true };
     for (const c of COL_DEFS) {
@@ -327,6 +331,42 @@ export function LeadsTab() {
     mutate();
   }
 
+  const selectedLeads = useMemo(
+    () =>
+      leads
+        .filter((l) => selected.has(l.id))
+        .map((l) => ({
+          id: l.id,
+          name: l.trading_name || l.company_name || `Lead #${l.id}`,
+          status: l.pipeline_status,
+        })),
+    [leads, selected]
+  );
+  const awaitingSelected = selectedLeads.filter((l) => l.status === "awaiting_approval");
+
+  async function rejectSelected() {
+    if (awaitingSelected.length === 0 || rejecting) return;
+    setRejecting(true);
+    try {
+      const { message } = await rejectLeads(awaitingSelected.map((l) => l.id));
+      setNotice({ kind: "ok", text: message });
+      setSelected(new Set());
+      mutate();
+    } catch (e) {
+      setNotice({
+        kind: "error",
+        text: `Couldn't reject: ${e instanceof Error ? e.message : "unknown error"}`,
+      });
+    } finally {
+      setRejecting(false);
+    }
+  }
+
+  function showAwaitingOnly() {
+    setPipelineSel(new Set(["awaiting_approval"]));
+    setPage(0);
+  }
+
   function exportCsv() {
     const cols = COL_DEFS.filter(
       (c) => c.id !== "select" && c.id !== "link" && visible[c.id]
@@ -408,6 +448,26 @@ export function LeadsTab() {
           >
             Reset to awaiting ({selected.size})
           </Button>
+          <Button
+            variant="primary"
+            size="sm"
+            disabled={awaitingSelected.length === 0}
+            onClick={() => setApproveOpen(true)}
+          >
+            Approve &amp; send ({awaitingSelected.length})
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={awaitingSelected.length === 0}
+            loading={rejecting}
+            onClick={rejectSelected}
+          >
+            Reject ({awaitingSelected.length})
+          </Button>
+          <Button variant="tertiary" size="sm" onClick={showAwaitingOnly}>
+            Show awaiting approval only
+          </Button>
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
@@ -429,6 +489,38 @@ export function LeadsTab() {
           </Button>
         </div>
       </div>
+
+      {notice && (
+        <div
+          role={notice.kind === "error" ? "alert" : "status"}
+          className={cn(
+            "flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm",
+            notice.kind === "ok"
+              ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200"
+              : "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+          )}
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            className="text-xs underline shrink-0"
+            onClick={() => setNotice(null)}
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      <ApproveLeadsDialog
+        open={approveOpen}
+        onOpenChange={setApproveOpen}
+        leads={selectedLeads}
+        onDone={(text) => {
+          setNotice({ kind: "ok", text });
+          setSelected(new Set());
+          mutate();
+        }}
+      />
 
       {showCols && (
         <Card padding="md" className="flex flex-wrap gap-3">
@@ -906,6 +998,11 @@ export function LeadsTab() {
         open={openLeadId !== null}
         onClose={() => setOpenLeadId(null)}
         onEdit={(id) => setEditLeadId(id)}
+        onChanged={(text) => {
+          setNotice({ kind: "ok", text });
+          setSelected(new Set());
+          mutate();
+        }}
       />
 
       <EditLeadModal

@@ -38,6 +38,16 @@ See `.env.example`. The required ones are `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBL
 
 `ADMIN_SESSION_SECRET` (recommended) is the HMAC key for admin session tokens. It falls back to `ADMIN_PASSWORD` if unset, but set a separate long random value in production (e.g. `openssl rand -hex 32`). Rotate it to invalidate all admin sessions.
 
+## Approving leads
+
+Enriched leads wait in `awaiting_approval`. In **Admin → Leads**, tick the leads (or use "Show awaiting approval only"), then:
+
+- **Approve & send (N)** opens a confirmation dialog listing the businesses. Only after you click the confirm button are the leads set to `approved` and n8n notified. Messages are sent by your n8n outreach workflow, not by the portal.
+- **Reject (N)** marks the leads `skipped`. "Reset to awaiting" undoes it.
+- The same buttons, plus the drafted email/WhatsApp text, appear in a lead's detail sheet.
+
+Only leads currently in `awaiting_approval` are changed; anything else in your selection is ignored and reported back. Set `N8N_APPROVE_WEBHOOK_URL` (and optionally `N8N_WEBHOOK_SECRET`, sent as `X-Webhook-Secret`) so the portal can POST `{event: "leads_approved", ids, approved_at}` to n8n. If the webhook is missing or fails, the approval is still saved and the portal tells you n8n wasn't notified.
+
 ## Tech stack
 
 - **Next.js 15** (App Router, React 19, server components for data, client components for interaction)
