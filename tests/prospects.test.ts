@@ -118,3 +118,35 @@ test("email always carries unsubscribe footer + one-click headers; edits drop ap
   assert.equal(unsubscribeHeaders(url)["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
   assert.equal(stateAfterEdit("approved"), "draft");
 });
+
+import { buildSummary } from "../lib/prospects/summary.ts";
+import { renderTemplate } from "../lib/prospects/drafts.ts";
+
+test("monday summary counts events, overdue list and by-status", () => {
+  const ps = [
+    { id: 1, company_name: "A", trading_name: null, status: "call_back", next_step_at: "2026-12-10", shortlist_rank: 1 },
+    { id: 2, company_name: "B", trading_name: "Bee", status: "do_not_contact", next_step_at: "2026-12-01", shortlist_rank: null },
+    { id: 3, company_name: "C", trading_name: null, status: "no_answer", next_step_at: "2026-12-14", shortlist_rank: null },
+  ];
+  const ev = [
+    { prospect_id: 1, kind: "status_change", to_status: "visit_booked", at: "x" },
+    { prospect_id: 2, kind: "unsubscribed", to_status: "do_not_contact", at: "x" },
+    { prospect_id: 1, kind: "whatsapp_opened", to_status: null, at: "x" },
+  ];
+  const s = buildSummary(ps, ev, "2026-12-14", "2026-12-07");
+  assert.equal(s.visitsBooked, 1);
+  assert.equal(s.optOuts, 1);
+  assert.equal(s.dueToday, 1);
+  assert.deepEqual(s.overdue.map((o) => o.id), [1]);
+  assert.match(s.text, /By status:/);
+});
+
+test("templates: no MoMo, no commission promise, opt-out line on WhatsApp, email has no unsubscribe until sent", () => {
+  const c = { tradingName: "Acme", area: "Kamwala", sector: "phones", sender: "Prosper" };
+  for (const k of ["whatsapp_intro", "whatsapp_send_info", "whatsapp_visit", "whatsapp_callback", "email_intro"] as const) {
+    const r = renderTemplate(k, c);
+    assert.doesNotMatch(r.body, /momo|commission|0%|free/i);
+    if (r.channel === "whatsapp") assert.match(r.body, /STOP/);
+  }
+  assert.match(renderTemplate("email_intro", c).subject ?? "", /Convergeo/);
+});

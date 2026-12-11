@@ -42,3 +42,11 @@ export function unsubscribeHeaders(unsubscribeUrl: string): Record<string, strin
 export function stateAfterEdit(_prev: "draft" | "approved" | "used" | "rejected"): "draft" {
   return "draft";
 }
+
+export type TemplateKey = "whatsapp_intro" | "whatsapp_send_info" | "whatsapp_visit" | "whatsapp_callback" | "email_intro";
+export const TEMPLATE_KEYS: readonly TemplateKey[] = ["whatsapp_intro", "whatsapp_send_info", "whatsapp_visit", "whatsapp_callback", "email_intro"];
+
+export function renderTemplate(key: TemplateKey, c: DraftContext): { channel: "whatsapp" | "email"; subject: string | null; body: string } {
+  if (key === "email_intro") return { channel: "email", subject: DRAFT_TEMPLATES.email_intro_subject(c), body: DRAFT_TEMPLATES.email_intro_body(c) };
+  return { channel: "whatsapp", subject: null, body: DRAFT_TEMPLATES[key](c) };
+}
