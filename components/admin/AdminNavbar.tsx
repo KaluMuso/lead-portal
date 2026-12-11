@@ -32,6 +32,7 @@ type NavItem = {
 const NAV: NavItem[] = [
   { href: "/admin", label: "Overview", icon: LayoutDashboard },
   { href: "/admin/leads", label: "Leads", icon: Users },
+  { href: "/admin/prospects", label: "Prospects", icon: Users },
   { href: "/admin/non-replies", label: "Non-Replies", icon: Inbox, badgeKey: "non-replies" },
   { href: "/admin/omitted", label: "Omitted", icon: ArrowRightToLine },
   { href: "/admin/socials", label: "Socials", icon: Share2 },
